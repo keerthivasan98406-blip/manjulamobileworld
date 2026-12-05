@@ -646,6 +646,9 @@ class OwnerPortalApp {
       if (actionElement && actionElement.dataset.action === "add-to-pos-cart") {
         this.addToPOSCart(actionElement.dataset.type, actionElement.dataset.id);
       }
+      if (actionElement && actionElement.dataset.action === "bill-owner-in-pos") {
+        this.billItemInPOS('owner', actionElement.dataset.id);
+      }
       if (actionElement && actionElement.dataset.action === "update-pos-cart-qty") {
         this.updatePOSCartQty(parseInt(actionElement.dataset.index), parseInt(actionElement.dataset.delta));
       }
@@ -1237,6 +1240,36 @@ class OwnerPortalApp {
 
     app.innerHTML = html
 
+    // Strip any browser credential autofill injected into search bars
+    const searchStateMap = {
+      posSearchInput: this.posSearch || '',
+      adminSearch: this.adminSearch || '',
+      stockSearchInput: this.stockSearch || '',
+      sparePartsSearchInput: this.sparePartsSearch || '',
+      ownerProductsSearch: this.ownerProductsSearch || '',
+      distProductSearchInput: this.distributorProductsSearch || '',
+      purchaseBillsSearchInput: this.purchaseBillsSearch || '',
+      distributorSearchInput: this.distributorSearch || '',
+      distPurchaseSearchInput: this.distributorPurchaseSearch || '',
+      displayDistributorSearchInput: this.displayDistributorSearch || '',
+      trackingSearchInput: this.trackingSearch || '',
+      salesSearchInput: this.salesSearch || '',
+      serviceSearchInput: this.serviceSearch || '',
+      fullProductScanInput: this._fullProductSearch || ''
+    };
+    const clearAutofilledSearchInputs = () => {
+      Object.entries(searchStateMap).forEach(([id, expected]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const isAutofilled = typeof el.matches === 'function' && el.matches(':-webkit-autofill');
+        if (isAutofilled || (/^\+?\d{7,15}$/.test(el.value.trim()) && document.activeElement !== el)) {
+          el.value = expected;
+        }
+      });
+    };
+    clearAutofilledSearchInputs();
+    setTimeout(clearAutofilledSearchInputs, 80);
+
     if (activeId || activeName) {
       const restored = activeId ? document.getElementById(activeId) : document.querySelector(`input[name="${activeName}"], textarea[name="${activeName}"]`);
       if (restored && typeof restored.focus === 'function') {
@@ -1383,9 +1416,10 @@ class OwnerPortalApp {
             <h1 style="font-size: 22px; font-weight: 900; margin-bottom: 0; color: #ffffff; letter-spacing: -0.5px; font-family: 'Georgia', serif; font-style: italic;">The Final Word of Mobile Solution</h1>
           </div>
           
+          <form autocomplete="on" onsubmit="return false">
           <div class="form-field">
             <label class="form-label" style="font-size: 13px; font-weight: 600; color: #cbd5e1;">Phone Number</label>
-            <input type="tel" class="input" placeholder="Enter phone number" id="adminPhone" 
+            <input type="tel" name="username" autocomplete="username" class="input" placeholder="Enter phone number" id="adminPhone" 
               value="${this.loginPhoneSaved || ''}" 
               ${this.otpSent ? 'disabled style="background: rgba(255,255,255,0.05); color: #64748b;"' : ''}
               onkeydown="if(event.key === 'Enter') app.requestAdminOtp()">
@@ -1393,11 +1427,12 @@ class OwnerPortalApp {
           
           <div class="form-field">
             <label class="form-label" style="font-size: 13px; font-weight: 600; color: #cbd5e1;">Password</label>
-            <input type="password" class="input" placeholder="Enter password" id="adminPassword" 
+            <input type="password" name="password" autocomplete="current-password" class="input" placeholder="Enter password" id="adminPassword" 
               value="${this.loginPasswordSaved || ''}" 
               ${this.otpSent ? 'disabled style="background: rgba(255,255,255,0.05); color: #64748b;"' : ''}
               onkeydown="if(event.key === 'Enter') app.requestAdminOtp()">
           </div>
+          </form>
 
           ${this.otpSent ? `
             <div class="form-field">
@@ -1592,7 +1627,12 @@ class OwnerPortalApp {
 
           <div style="margin-bottom: 24px; display: flex; gap: 16px; align-items: center;">
             <input 
-              type="text" 
+              type="search" 
+              name="admin_products_search"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
               class="input" 
               placeholder="Search products..." 
               id="adminSearch"
@@ -1771,9 +1811,9 @@ class OwnerPortalApp {
           <!-- Permanent Barcode Scan Bar — always visible, works anytime -->
           <div id="persistentScanBar" style="background:rgba(16,185,129,0.12); border:1.5px solid #10b981; border-radius:10px; padding:10px 16px; margin-bottom:20px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
             <span style="font-size:13px; font-weight:700; color:#10b981; white-space:nowrap;">📷 Scan Barcode:</span>
-            <input type="text" id="globalScanInput" placeholder="Scan barcode here to lookup any tracking record..."
+            <input type="search" id="globalScanInput" name="tracking_barcode_scan" placeholder="Scan barcode here to lookup any tracking record..."
               style="flex:1; min-width:200px; padding:8px 12px; border:1px solid #10b981; border-radius:6px; background:rgba(30,41,59,0.9); color:#fff; font-size:13px; outline:none;"
-              autocomplete="off"
+              autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
               onkeydown="if(event.key==='Enter'){ event.preventDefault(); const v=this.value.trim(); this.value=''; app._scannerBuffer=''; if(v.length>=3){ app.lookupBarcode(v); } }">
             <button type="button" onclick="app.openMobileCameraBarcodeScanner('tracking')"
               style="background:linear-gradient(135deg, #4f46e5, #3b82f6); color:#fff; border:none; border-radius:6px; padding:8px 16px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; display:flex; align-items:center; gap:6px; box-shadow:0 2px 8px rgba(79,70,229,0.4);">
@@ -2339,11 +2379,13 @@ class OwnerPortalApp {
         <!-- Search Bar -->
         <div style="margin-bottom: 20px;">
           <input 
-            type="text" 
+            type="search" 
             id="trackingSearchInput"
+            name="tracking_search"
+            autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
             placeholder="🔍 Search by customer name, QR ID, device, or phone..."
             style="width: 100%; padding: 12px 16px; background: rgba(30, 41, 59, 0.5); border: 2px solid #334155; border-radius: 8px; color: white; font-size: 14px;"
-            value="${this.trackingSearch || ''}"
+            value="${this.escapeHtml(this.trackingSearch || '')}"
           >
         </div>
         
@@ -3287,10 +3329,11 @@ class OwnerPortalApp {
 
           <!-- Search -->
           <div style="margin-bottom: 20px; display: flex; gap: 12px; align-items: center;">
-            <input class="input" id="salesSearchInput" placeholder="🔍 Search by name, phone, product or address..." 
+            <input type="search" class="input" id="salesSearchInput" name="sales_search" placeholder="🔍 Search by name, phone, product or address..." 
               style="flex:1;" 
+              autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
               oninput="app.searchSales(this.value)"
-              value="${this.salesSearch || ''}">
+              value="${this.escapeHtml(this.salesSearch || '')}">
             <span style="color: #fff; font-size: 14px; font-weight: 600;" class="sales-counter">${filtered.length} records</span>
           </div>
 
@@ -3418,9 +3461,10 @@ class OwnerPortalApp {
           <!-- Search and Date Filter Bar -->
           <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; padding:16px; margin-bottom:24px; display:flex; gap:16px; flex-wrap:wrap; box-shadow:0 4px 16px rgba(0,0,0,0.03);">
             <div style="flex:1; min-width:260px;">
-              <input type="text" id="displayDistributorSearchInput" class="input" 
+              <input type="search" id="displayDistributorSearchInput" name="display_dist_search" class="input" 
                 placeholder="🔍 Search by distributor name, bill # (e.g. PUR-0001), product, barcode..." 
-                value="${this.displayDistributorSearch || ''}" 
+                value="${this.escapeHtml(this.displayDistributorSearch || '')}" 
+                autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
                 style="width:100%; padding:10px 14px; background:#f8fafc; border:1px solid #cbd5e1; color:#0f172a; border-radius:8px; font-size:14px;">
             </div>
             
@@ -3497,7 +3541,7 @@ class OwnerPortalApp {
                           <div style="max-height:90px; overflow-y:auto;">
                             ${(b.items || []).filter(it => (it.category || '').trim().toLowerCase() === 'display').map(it => `
                               <div style="font-size:13px; color:#1e293b; margin-bottom:3px;">
-                                • <strong>${this.escapeHtml(it.productName)}</strong> × ${it.quantity} <span style="color:#64748b;">(₹${it.distributorPrice}/unit)</span>
+                                • <strong>${this.escapeHtml(it.productName)}</strong> × ${it.quantity} <span style="color:#64748b;">(${this.formatDistributorPrice(it.distributorPrice)}/unit)</span>
                               </div>
                             `).join('')}
                           </div>
@@ -3506,7 +3550,7 @@ class OwnerPortalApp {
                           ${b.totalQuantity} units
                         </td>
                         <td style="padding:16px 20px; text-align:right; font-weight:800; color:#059669; font-size:16px;">
-                          ₹${(b.totalAmount || 0).toLocaleString('en-IN')}
+                          ₹${this.getBillCustomerTotal(b).toLocaleString('en-IN')}
                         </td>
                         <td style="padding:16px 20px; text-align:center;">
                           <span style="background:#d1fae5; color:#059669; border:1px solid #a7f3d0; padding:4px 12px; border-radius:999px; font-size:12px; font-weight:700;">
@@ -3574,7 +3618,7 @@ class OwnerPortalApp {
                           ${b.totalQuantity} units
                         </td>
                         <td style="padding:16px 20px; text-align:right; font-weight:800; color:#059669; font-size:16px;">
-                          ₹${(b.totalAmount || 0).toLocaleString('en-IN')}
+                          ₹${this.getBillCustomerTotal(b).toLocaleString('en-IN')}
                         </td>
                         <td style="padding:16px 20px; text-align:center;">
                           <span style="background:#d1fae5; color:#059669; border:1px solid #a7f3d0; padding:4px 12px; border-radius:999px; font-size:12px; font-weight:700;">
@@ -3713,11 +3757,11 @@ class OwnerPortalApp {
           <!-- Search -->
           <div style="margin-bottom:16px; display:flex; gap:12px; align-items:center;">
             <div style="flex:1; position:relative;">
-              <input class="input" id="stockSearchInput" placeholder="🔍 Search by display name, ID, or barcode (e.g. M001)..."
+              <input type="search" class="input" id="stockSearchInput" name="display_stock_search" placeholder="🔍 Search by display name, ID, or barcode (e.g. M001)..."
                 style="width:100%; background:#ffffff; color:#0f172a; border:1px solid #cbd5e1; padding:10px 14px; border-radius:8px;"
                 oninput="app.stockSearch = this.value; app.renderPage('admin-display-stock')"
-                autocomplete="off"
-                value="${this.stockSearch || ''}">
+                autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                value="${this.escapeHtml(this.stockSearch || '')}">
             </div>
             <button type="button" onclick="app.openMobileCameraBarcodeScanner('display-search')"
               style="padding: 10px 16px; background: #4f46e5; color: white; border: none; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 6px; white-space: nowrap;">
@@ -3756,11 +3800,12 @@ class OwnerPortalApp {
                       <th style="padding:12px 14px; border-right:1px solid #e2e8f0; width:170px; text-align:center;">
                         <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
                           <span>Total Value (₹) + Password</span>
-                          <input type="password" id="stockTotalValuePassword" placeholder="Enter password"
+                          <input type="text" id="stockTotalValuePassword" name="stock_unlock_pin" placeholder="Enter password"
                             value="${this.stockTotalValueUnlocked ? 'admin123' : ''}"
+                            autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
                             oninput="app.checkStockTotalValuePassword(this.value)"
                             onkeydown="if(event.key === 'Enter') app.checkStockTotalValuePassword(this.value, true)"
-                            style="width:110px; padding:3px 6px; border:1px solid #cbd5e1; border-radius:4px; font-size:11px; text-align:center; color:#000; outline:none; font-weight:normal;">
+                            style="width:110px; padding:3px 6px; border:1px solid #cbd5e1; border-radius:4px; font-size:11px; text-align:center; color:#000; outline:none; font-weight:normal; -webkit-text-security:disc;">
                         </div>
                       </th>
                       <th style="padding:12px 14px; border-right:1px solid #e2e8f0; width:80px; text-align:center;">Stock</th>
@@ -4741,10 +4786,11 @@ class OwnerPortalApp {
 
           <!-- Search -->
           <div style="margin-bottom:20px; display:flex; gap:12px; align-items:center;">
-            <input class="input" id="serviceSearchInput" placeholder="🔍 Search by name, phone, address or service details..."
+            <input type="search" class="input" id="serviceSearchInput" name="services_search" placeholder="🔍 Search by name, phone, address or service details..."
               style="flex:1;"
+              autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
               oninput="app.searchServices(this.value)"
-              value="${this.serviceSearch || ''}">
+              value="${this.escapeHtml(this.serviceSearch || '')}">
             <span style="color:#fff; font-size:14px; font-weight:600;" class="services-counter">${filtered.length} records</span>
           </div>
 
@@ -7377,7 +7423,7 @@ class OwnerPortalApp {
               ${statuses.map(s => {
       const isDelivered = s.value === 'Delivered';
       const hideReturn = hiddenWhenReturn.includes(s.value) && tracking.status === 'Return';
-      const hideDelivered = isDelivered && !hasPaidFull;
+      const hideDelivered = isDelivered && !hasPaidFull && tracking.status !== 'Delivered';
       const hide = hideReturn || hideDelivered;
 
       return `
@@ -8799,10 +8845,11 @@ class OwnerPortalApp {
           </div>
           <div style="margin-bottom:16px; display:flex; gap:12px; align-items:center;">
             <div style="flex:1;">
-              <input class="input" id="sparePartsSearchInput" placeholder="🔍 Search by part name or ID..."
+              <input type="search" class="input" id="sparePartsSearchInput" name="spare_parts_search" placeholder="🔍 Search by part name or ID..."
                 style="width:100%; background:#fff; color:#111; border:1px solid #d1d5db;"
+                autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
                 oninput="app.searchSpareParts(this.value)"
-                value="${this.sparePartsSearch || ''}">
+                value="${this.escapeHtml(this.sparePartsSearch || '')}">
             </div>
             <span style="color:#fff; font-size:14px; font-weight:600; white-space:nowrap;">${filtered.length} items</span>
           </div>
@@ -8834,11 +8881,12 @@ class OwnerPortalApp {
                       <th style="padding:12px 14px; font-weight:700; border-right:1px solid #334155; min-width:170px; text-align:center;">
                         <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
                           <span>Total Value (₹) + Password</span>
-                          <input type="password" id="spareTotalValuePassword" placeholder="Enter password"
+                          <input type="text" id="spareTotalValuePassword" name="spare_unlock_pin" placeholder="Enter password"
                             value="${this.spareTotalValueUnlocked ? 'admin123' : ''}"
+                            autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
                             oninput="app.checkSpareTotalValuePassword(this.value)"
                             onkeydown="if(event.key === 'Enter') app.checkSpareTotalValuePassword(this.value, true)"
-                            style="width:105px; padding:3px 6px; border:1px solid #cbd5e1; border-radius:4px; font-size:11px; text-align:center; color:#000; outline:none; font-weight:normal;">
+                            style="width:105px; padding:3px 6px; border:1px solid #cbd5e1; border-radius:4px; font-size:11px; text-align:center; color:#000; outline:none; font-weight:normal; -webkit-text-security:disc;">
                         </div>
                       </th>
                       <th style="padding:12px 14px; font-weight:700; border-right:1px solid #334155; min-width:200px; text-align:center;">Adjust Stock</th>
@@ -9805,8 +9853,9 @@ class OwnerPortalApp {
           <!-- Search Bar -->
           <div style="background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 16px; margin-bottom: 24px;">
             <div style="position: relative;">
-              <input type="text" id="distributorSearchInput" class="input" placeholder="🔍 Search by distributor name or mobile number..." 
-                value="${this.distributorSearch || ''}" 
+              <input type="search" id="distributorSearchInput" name="distributor_search" class="input" placeholder="🔍 Search by distributor name or mobile number..." 
+                value="${this.escapeHtml(this.distributorSearch || '')}" 
+                autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
                 style="width: 100%; padding: 12px 16px; background: #0f172a; border: 1px solid #475569; color: #ffffff; border-radius: 8px; font-size: 15px;">
             </div>
           </div>
@@ -9957,8 +10006,9 @@ class OwnerPortalApp {
           <!-- Purchase History Search & Filters -->
           <div style="background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 16px; margin-bottom: 24px; display: flex; gap: 16px; flex-wrap: wrap;">
             <div style="flex: 1; min-width: 250px;">
-              <input type="text" id="distPurchaseSearchInput" class="input" placeholder="🔍 Search bill number, product name, barcode..." 
-                value="${this.distributorPurchaseSearch || ''}" 
+              <input type="search" id="distPurchaseSearchInput" name="dist_purchase_search" class="input" placeholder="🔍 Search bill number, product name, barcode..." 
+                value="${this.escapeHtml(this.distributorPurchaseSearch || '')}" 
+                autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
                 style="width: 100%; padding: 10px 14px; background: #0f172a; border: 1px solid #475569; color: #fff; border-radius: 8px; font-size: 14px;">
             </div>
             <div style="width: 150px;">
@@ -10014,7 +10064,7 @@ class OwnerPortalApp {
                       <td style="padding: 16px 20px; color: #cbd5e1;">${pur.purchaseDate} <span style="color: #64748b; font-size: 12px;">(${pur.purchaseTime || ''})</span></td>
                       <td style="padding: 16px 20px; text-align: center; font-weight: 600; color: #f59e0b;">${pur.totalProducts} Items</td>
                       <td style="padding: 16px 20px; text-align: center; font-weight: 600; color: #a7f3d0;">${pur.totalQuantity} Units</td>
-                      <td style="padding: 16px 20px; text-align: right; font-weight: 700; color: #34d399; font-size: 16px;">₹${(pur.totalAmount || 0).toLocaleString('en-IN')}</td>
+                      <td style="padding: 16px 20px; text-align: right; font-weight: 700; color: #34d399; font-size: 16px;">₹${this.getBillCustomerTotal(pur).toLocaleString('en-IN')}</td>
                       <td style="padding: 16px 20px; text-align: center;">
                         <button class="btn btn-sm" data-action="view-purchase-bill" data-bill="${pur.billNumber}" 
                           style="background: #3b82f6; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer;">
@@ -10112,6 +10162,20 @@ class OwnerPortalApp {
       this.initPurchaseForm();
     }
 
+    let initialValidCount = 0;
+    let initialTotalQty = 0;
+    let initialGrandTotal = 0;
+    (this.purchaseDraftRows || []).forEach(row => {
+      const qty = parseInt(row.qty) || 0;
+      const cPrice = parseFloat(row.cPrice) || 0;
+      row.itemTotal = qty * cPrice;
+      if (row.name && row.name.trim() !== '' && qty > 0) {
+        initialValidCount++;
+        initialTotalQty += qty;
+        initialGrandTotal += row.itemTotal;
+      }
+    });
+
     const todayStr = new Date().toISOString().split('T')[0];
 
     return `
@@ -10197,11 +10261,11 @@ class OwnerPortalApp {
             <!-- Grand Totals Footer Bar -->
             <div style="background: #0f172a; border-top: 2px solid #334155; padding: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
               <div style="display: flex; gap: 24px; color: #cbd5e1; font-size: 15px;">
-                <span>Total Items: <strong id="purchaseTotalProducts" style="color: #f59e0b; font-size: 18px;">0</strong></span>
-                <span>Total Quantity: <strong id="purchaseTotalQuantity" style="color: #a7f3d0; font-size: 18px;">0</strong></span>
+                <span>Total Items: <strong id="purchaseTotalProducts" style="color: #f59e0b; font-size: 18px;">${initialValidCount}</strong></span>
+                <span>Total Quantity: <strong id="purchaseTotalQuantity" style="color: #a7f3d0; font-size: 18px;">${initialTotalQty}</strong></span>
               </div>
               <div style="font-size: 22px; font-weight: 700; color: #34d399;">
-                Grand Total: <span id="purchaseGrandTotal" style="font-size: 26px; color: #34d399;">₹0</span>
+                Grand Total: <span id="purchaseGrandTotal" style="font-size: 26px; color: #34d399;">₹${initialGrandTotal.toLocaleString('en-IN')}</span>
               </div>
             </div>
           </div>
@@ -10265,7 +10329,7 @@ class OwnerPortalApp {
             style="width:100%; padding:8px 12px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:6px; font-size:14px; text-align:center; font-weight:600;">
         </td>
         <td style="padding: 8px 10px;">
-          <input type="text" class="pur-row-input" data-index="${idx}" data-field="dPrice" value="${row.dPrice || ''}" placeholder="₹ Dist. Price"
+          <input type="text" class="pur-row-input" data-index="${idx}" data-field="dPrice" value="${this.escapeHtml(row.dPrice !== undefined && row.dPrice !== null ? String(row.dPrice) : '')}" placeholder="Dist. Price (No./Code)"
             style="width:100%; padding:8px 12px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:6px; font-size:14px;">
         </td>
         <td style="padding: 8px 10px;">
@@ -10554,7 +10618,7 @@ class OwnerPortalApp {
               style="width:100%; padding:8px 12px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:6px; font-size:14px; text-align:center; font-weight:600;">
           </td>
           <td style="padding: 8px 10px;">
-            <input type="text" class="pur-row-input" data-index="${newIdx}" data-field="dPrice" value="" placeholder="₹ Dist. Price"
+            <input type="text" class="pur-row-input" data-index="${newIdx}" data-field="dPrice" value="" placeholder="Dist. Price (No./Code)"
               style="width:100%; padding:8px 12px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:6px; font-size:14px;">
           </td>
           <td style="padding: 8px 10px;">
@@ -10653,7 +10717,7 @@ class OwnerPortalApp {
         barcode: (r.barcode || '').trim(),
         category: cat,
         quantity: parseInt(r.qty) || 0,
-        distributorPrice: parseFloat(r.dPrice) || 0,
+        distributorPrice: (r.dPrice !== undefined && r.dPrice !== null) ? String(r.dPrice).trim() : '',
         ownerPrice: parseFloat(r.oPrice) || 0,
         customerPrice: parseFloat(r.cPrice) || 0
       };
@@ -10666,7 +10730,8 @@ class OwnerPortalApp {
 
     // Validate prices
     for (const item of validItems) {
-      if (item.distributorPrice < 0 || item.ownerPrice < 0 || item.customerPrice < 0) {
+      const distNum = item.distributorPrice !== '' && /^-?\d+(\.\d+)?$/.test(item.distributorPrice) ? Number(item.distributorPrice) : 0;
+      if (distNum < 0 || item.ownerPrice < 0 || item.customerPrice < 0) {
         alert(`Prices cannot be negative for product: ${item.productName}`);
         return;
       }
@@ -10901,13 +10966,13 @@ class OwnerPortalApp {
               <span style="color:#64748b; font-weight:400;">${isMobile ? 'Type or use camera' : 'Click box, scan barcode — auto-searches on Enter'}</span>
             </label>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <input id="fullProductScanInput" type="text"
+              <input id="fullProductScanInput" type="search" name="full_product_scan"
                 placeholder="${isMobile ? 'Type or scan barcode / product name...' : 'Click here, then scan with USB scanner...'}"
                 value="${this.escapeHtml(this._fullProductSearch || '')}"
                 oninput="app._fullProductSearch = this.value; app.renderPage('admin-full-products');"
                 onkeydown="if(event.key==='Enter'){event.preventDefault(); app._fullProductScanEnter();}"
                 style="flex:1; min-width:200px; padding:11px 14px; background:#0f172a; border:2px solid #38bdf8; color:#fff; border-radius:8px; font-size:14px; font-family:monospace; outline:none;"
-                autocomplete="off">
+                autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
               ${isMobile ? `
               <button type="button" onclick="app.activeCameraContext='full-products'; app.openMobileCameraBarcodeScanner('full-products');"
                 style="background:#4f46e5; color:#fff; border:none; border-radius:8px; padding:11px 16px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;">📷 Camera</button>
@@ -11066,19 +11131,24 @@ class OwnerPortalApp {
     (this.purchaseBills || []).forEach(bill => {
       (bill.items || []).forEach(item => {
         if ((item.category || 'Other') === 'Display') return; // Display items → Display Stock, not here
+        const qty = Number(item.quantity) || 0;
+        const cPrice = Number(item.customerPrice) || 0;
+        const bc = (item.barcode || '').trim();
         allItems.push({
           billNumber: bill.billNumber,
           distributorName: bill.distributorName || '',
           distributorMobile: bill.distributorMobile || '',
           purchaseDate: bill.purchaseDate || '',
+          distributorProductId: item.distributorProductId || '',
+          posId: item.distributorProductId || bc || item.productName || '',
           productName: item.productName || '',
-          barcode: item.barcode || '',
+          barcode: bc,
           category: item.category || 'Other',
-          quantity: item.quantity || 0,
-          distributorPrice: item.distributorPrice || 0,
-          ownerPrice: item.ownerPrice || 0,
-          customerPrice: item.customerPrice || 0,
-          itemTotal: item.itemTotal || (item.quantity * item.distributorPrice) || 0
+          quantity: qty,
+          distributorPrice: item.distributorPrice ?? '',
+          ownerPrice: Number(item.ownerPrice) || 0,
+          customerPrice: cPrice,
+          itemTotal: qty * cPrice
         });
       });
     });
@@ -11128,8 +11198,9 @@ class OwnerPortalApp {
           <!-- Filters -->
           <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 20px; display: flex; gap: 14px; flex-wrap: wrap; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
             <div style="flex: 1; min-width: 200px;">
-              <input type="text" id="ownerProductsSearch" placeholder="🔍 Search product name, barcode, bill#, distributor..."
-                value="${this.ownerProductsSearch || ''}"
+              <input type="search" id="ownerProductsSearch" name="owner_products_search" placeholder="🔍 Search product name, barcode, bill#, distributor..."
+                value="${this.escapeHtml(this.ownerProductsSearch || '')}"
+                autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
                 oninput="app.ownerProductsSearch = this.value; app.renderPage('admin-owner-products')"
                 style="width: 100%; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; color: #0f172a; background: #f8fafc;">
             </div>
@@ -11187,12 +11258,13 @@ class OwnerPortalApp {
                     <th style="padding: 14px 16px; min-width: 130px;">Distributor</th>
                     <th style="padding: 14px 16px; width: 120px;">Bill #</th>
                     <th style="padding: 14px 16px; width: 110px;">Date</th>
+                    <th style="padding: 14px 16px; width: 110px; text-align: center;">Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   ${filtered.length === 0 ? `
                     <tr>
-                      <td colspan="12" style="padding: 60px; text-align: center; color: #64748b;">
+                      <td colspan="13" style="padding: 60px; text-align: center; color: #64748b;">
                         <div style="font-size: 40px; margin-bottom: 12px;">📦</div>
                         <div style="font-size: 16px; font-weight: 600;">${allItems.length === 0 ? 'No purchase transactions yet. Add a purchase to see products here.' : 'No products match the current filters.'}</div>
                       </td>
@@ -11211,13 +11283,19 @@ class OwnerPortalApp {
                         </span>
                       </td>
                       <td style="padding: 12px 16px; text-align: center; font-weight: 700; color: #0f172a;">${item.quantity}</td>
-                      <td style="padding: 12px 16px; text-align: right; color: #475569;">₹${item.distributorPrice.toLocaleString('en-IN')}</td>
+                      <td style="padding: 12px 16px; text-align: right; color: #475569;">${this.formatDistributorPrice(item.distributorPrice)}</td>
                       <td style="padding: 12px 16px; text-align: right; color: #d97706; font-weight: 600;">₹${item.ownerPrice.toLocaleString('en-IN')}</td>
                       <td style="padding: 12px 16px; text-align: right; color: #059669; font-weight: 700;">₹${item.customerPrice.toLocaleString('en-IN')}</td>
                       <td style="padding: 12px 16px; text-align: right; font-weight: 800; color: #0f172a;">₹${item.itemTotal.toLocaleString('en-IN')}</td>
                       <td style="padding: 12px 16px; color: #334155; font-weight: 600;">🏢 ${this.escapeHtml(item.distributorName)}</td>
                       <td style="padding: 12px 16px; font-family: monospace; color: #2563eb; font-size: 12px;">${this.escapeHtml(item.billNumber)}</td>
                       <td style="padding: 12px 16px; color: #64748b; font-size: 12px;">${this.escapeHtml(item.purchaseDate)}</td>
+                      <td style="padding: 12px 16px; text-align: center;">
+                        <button data-action="bill-owner-in-pos" data-id="${this.escapeHtml(item.posId)}"
+                          style="background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:6px; padding:5px 10px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;" title="Bill in POS">
+                          🛒 POS Bill
+                        </button>
+                      </td>
                     </tr>
                   `}).join('')}
                 </tbody>
@@ -11228,7 +11306,7 @@ class OwnerPortalApp {
                     <td style="padding: 14px 16px; text-align: center;">${totalQty}</td>
                     <td colspan="3" style="padding: 14px 16px;"></td>
                     <td style="padding: 14px 16px; text-align: right; color: #34d399; font-size: 15px;">₹${grandTotal.toLocaleString('en-IN')}</td>
-                    <td colspan="3" style="padding: 14px 16px;"></td>
+                    <td colspan="4" style="padding: 14px 16px;"></td>
                   </tr>
                 </tfoot>` : ''}
               </table>
@@ -11271,8 +11349,9 @@ class OwnerPortalApp {
           <!-- Search & Filter Controls -->
           <div style="background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 16px; margin-bottom: 24px; display: flex; gap: 16px; flex-wrap: wrap;">
             <div style="flex: 1; min-width: 250px;">
-              <input type="text" id="distProductSearchInput" class="input" placeholder="🔍 Search product name, barcode, distributor..." 
-                value="${this.distributorProductsSearch || ''}" 
+              <input type="search" id="distProductSearchInput" name="dist_product_search" class="input" placeholder="🔍 Search product name, barcode, distributor..." 
+                value="${this.escapeHtml(this.distributorProductsSearch || '')}" 
+                autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
                 style="width: 100%; padding: 10px 14px; background: #0f172a; border: 1px solid #475569; color: #fff; border-radius: 8px; font-size: 14px;">
             </div>
             <div style="width: 220px;">
@@ -11318,7 +11397,7 @@ class OwnerPortalApp {
                           ${p.currentStock} Units
                         </span>
                       </td>
-                      <td style="padding: 16px 20px; text-align: right; color: #cbd5e1; font-weight: 600;">₹${(p.distributorPrice || 0).toLocaleString('en-IN')}</td>
+                      <td style="padding: 16px 20px; text-align: right; color: #cbd5e1; font-weight: 600;">${this.formatDistributorPrice(p.distributorPrice)}</td>
                       <td style="padding: 16px 20px; text-align: right; color: #f59e0b; font-weight: 600;">₹${(p.ownerPrice || 0).toLocaleString('en-IN')}</td>
                       <td style="padding: 16px 20px; text-align: right; color: #34d399; font-weight: 700; font-size: 15px;">₹${(p.customerPrice || 0).toLocaleString('en-IN')}</td>
                       <td style="padding: 16px 20px; text-align: center;">
@@ -11379,8 +11458,9 @@ class OwnerPortalApp {
           <!-- Search & Filter Bar -->
           <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 16px; margin-bottom: 24px; display: flex; gap: 16px; flex-wrap: wrap; box-shadow: 0 4px 16px rgba(0,0,0,0.03);">
             <div style="flex: 1; min-width: 250px;">
-              <input type="text" id="purchaseBillsSearchInput" class="input" placeholder="🔍 Search bill number, distributor name, mobile, product..." 
-                value="${this.purchaseBillsSearch || ''}" 
+              <input type="search" id="purchaseBillsSearchInput" name="purchase_bills_search" class="input" placeholder="🔍 Search bill number, distributor name, mobile, product..." 
+                value="${this.escapeHtml(this.purchaseBillsSearch || '')}" 
+                autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
                 style="width: 100%; padding: 10px 14px; background: #f8fafc; border: 1px solid #cbd5e1; color: #0f172a; border-radius: 8px; font-size: 14px;">
             </div>
             <div style="width: 150px;">
@@ -11440,7 +11520,7 @@ class OwnerPortalApp {
                       <td style="padding: 16px 20px; color: #334155;">${b.purchaseDate}</td>
                       <td style="padding: 16px 20px; text-align: center; font-weight: 700; color: #d97706;">${b.totalProducts} Items</td>
                       <td style="padding: 16px 20px; text-align: center; font-weight: 700; color: #059669;">${b.totalQuantity} Units</td>
-                      <td style="padding: 16px 20px; text-align: right; font-weight: 800; color: #059669; font-size: 16px;">₹${(b.totalAmount || 0).toLocaleString('en-IN')}</td>
+                      <td style="padding: 16px 20px; text-align: right; font-weight: 800; color: #059669; font-size: 16px;">₹${this.getBillCustomerTotal(b).toLocaleString('en-IN')}</td>
                       <td style="padding: 16px 20px; text-align: center;">
                         <div style="display: flex; gap: 6px; justify-content: center;">
                           <button data-action="view-purchase-bill" data-bill="${b.billNumber}" 
@@ -11557,10 +11637,10 @@ class OwnerPortalApp {
                     <td style="padding: 10px 12px; font-weight: 600; color: #0f172a;">${this.escapeHtml(item.productName)}</td>
                     <td style="padding: 10px 12px; font-family: monospace; color: #2563eb;">${item.barcode ? this.escapeHtml(item.barcode) : '-'}</td>
                     <td style="padding: 10px 12px; text-align: center; font-weight: 700; color: #0f172a;">${item.quantity}</td>
-                    <td style="padding: 10px 12px; text-align: right; color: #334155;">₹${(item.distributorPrice || 0).toLocaleString('en-IN')}</td>
+                    <td style="padding: 10px 12px; text-align: right; color: #334155;">${this.formatDistributorPrice(item.distributorPrice)}</td>
                     <td style="padding: 10px 12px; text-align: right; color: #d97706;">₹${(item.ownerPrice || 0).toLocaleString('en-IN')}</td>
                     <td style="padding: 10px 12px; text-align: right; color: #059669;">₹${(item.customerPrice || 0).toLocaleString('en-IN')}</td>
-                    <td style="padding: 10px 12px; text-align: right; font-weight: 700; color: #0f172a;">₹${(item.itemTotal || (item.quantity * item.distributorPrice)).toLocaleString('en-IN')}</td>
+                    <td style="padding: 10px 12px; text-align: right; font-weight: 700; color: #0f172a;">₹${((Number(item.quantity) || 0) * (Number(item.customerPrice) || 0)).toLocaleString('en-IN')}</td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -11574,7 +11654,7 @@ class OwnerPortalApp {
               </div>
               <div style="text-align: right;">
                 <div style="font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase;">Total Purchase Amount</div>
-                <div style="font-size: 24px; font-weight: 800; color: #059669;">₹${(bill.totalAmount || 0).toLocaleString('en-IN')}</div>
+                <div style="font-size: 24px; font-weight: 800; color: #059669;">₹${this.getBillCustomerTotal(bill).toLocaleString('en-IN')}</div>
               </div>
             </div>
 
@@ -11596,16 +11676,20 @@ class OwnerPortalApp {
     this.editPurchaseDistributorId = bill.distributorId;
     this.editPurchaseDate = bill.purchaseDate;
     this.editPurchaseInvoiceNo = bill.invoiceNumber || '';
-    this.editPurchaseRows = bill.items.map((it, idx) => ({
-      id: Date.now() + idx,
-      name: it.productName,
-      barcode: it.barcode || '',
-      qty: it.quantity,
-      dPrice: it.distributorPrice,
-      oPrice: it.ownerPrice || 0,
-      cPrice: it.customerPrice || 0,
-      itemTotal: it.itemTotal || (it.quantity * it.distributorPrice)
-    }));
+    this.editPurchaseRows = bill.items.map((it, idx) => {
+      const qty = parseInt(it.quantity) || 0;
+      const cPrice = parseFloat(it.customerPrice) || 0;
+      return {
+        id: Date.now() + idx,
+        name: it.productName,
+        barcode: it.barcode || '',
+        qty: qty,
+        dPrice: it.distributorPrice !== undefined && it.distributorPrice !== null ? it.distributorPrice : '',
+        oPrice: it.ownerPrice || 0,
+        cPrice: cPrice,
+        itemTotal: qty * cPrice
+      };
+    });
   }
 
   renderEditDistributorPurchasePage() {
@@ -11622,6 +11706,20 @@ class OwnerPortalApp {
     if (!this.editPurchaseRows) {
       this.initEditPurchaseForm();
     }
+
+    let editValidCount = 0;
+    let editTotalQty = 0;
+    let editGrandTotal = 0;
+    (this.editPurchaseRows || []).forEach(r => {
+      const qty = parseInt(r.qty) || 0;
+      const cPrice = parseFloat(r.cPrice) || 0;
+      r.itemTotal = qty * cPrice;
+      if (r.name && r.name.trim() !== '' && qty > 0) {
+        editValidCount++;
+        editTotalQty += qty;
+        editGrandTotal += r.itemTotal;
+      }
+    });
 
     return `
       <div style="min-height: 100vh; background-color: #f8fafc; color: #0f172a; padding-top: 96px; padding-bottom: 80px;">
@@ -11689,6 +11787,15 @@ class OwnerPortalApp {
                 </tbody>
               </table>
             </div>
+            <div style="background: #f8fafc; border-top: 2px solid #cbd5e1; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+              <div style="display: flex; gap: 24px; color: #334155; font-size: 14px;">
+                <span>Total Items: <strong id="editPurchaseTotalProducts" style="color: #d97706; font-size: 16px;">${editValidCount}</strong></span>
+                <span>Total Quantity: <strong id="editPurchaseTotalQuantity" style="color: #059669; font-size: 16px;">${editTotalQty}</strong></span>
+              </div>
+              <div style="font-size: 18px; font-weight: 800; color: #059669;">
+                Grand Total: <span id="editPurchaseGrandTotal" style="font-size: 22px;">₹${editGrandTotal.toLocaleString('en-IN')}</span>
+              </div>
+            </div>
           </div>
 
           <!-- Save Button Bar -->
@@ -11720,7 +11827,7 @@ class OwnerPortalApp {
             style="width: 100%; padding: 8px 12px; background: #ffffff; border: 1px solid #cbd5e1; color: #0f172a; border-radius: 6px; font-size: 14px; text-align: center; font-weight: 600;">
         </td>
         <td style="padding: 8px 10px;">
-          <input type="number" step="0.01" min="0" class="edit-pur-row-input" data-index="${idx}" data-field="dPrice" value="${row.dPrice || ''}" placeholder="₹ Dist."
+          <input type="text" class="edit-pur-row-input" data-index="${idx}" data-field="dPrice" value="${this.escapeHtml(row.dPrice !== undefined && row.dPrice !== null ? String(row.dPrice) : '')}" placeholder="Dist. Price (No./Code)"
             style="width: 100%; padding: 8px 12px; background: #ffffff; border: 1px solid #cbd5e1; color: #0f172a; border-radius: 6px; font-size: 14px;">
         </td>
         <td style="padding: 8px 10px;">
@@ -11777,6 +11884,28 @@ class OwnerPortalApp {
     if (totalSpan) {
       totalSpan.textContent = `₹${this.editPurchaseRows[idx].itemTotal.toLocaleString('en-IN')}`;
     }
+    this.updateEditPurchaseSummaryDOM();
+  }
+
+  updateEditPurchaseSummaryDOM() {
+    let validCount = 0;
+    let totalQty = 0;
+    let grandTotal = 0;
+    (this.editPurchaseRows || []).forEach(row => {
+      const qty = parseInt(row.qty) || 0;
+      const cPrice = parseFloat(row.cPrice) || 0;
+      if (row.name && row.name.trim() !== '' && qty > 0) {
+        validCount++;
+        totalQty += qty;
+        grandTotal += (qty * cPrice);
+      }
+    });
+    const prodEl = document.getElementById('editPurchaseTotalProducts');
+    const qtyEl = document.getElementById('editPurchaseTotalQuantity');
+    const grandEl = document.getElementById('editPurchaseGrandTotal');
+    if (prodEl) prodEl.textContent = validCount;
+    if (qtyEl) qtyEl.textContent = totalQty;
+    if (grandEl) grandEl.textContent = `₹${grandTotal.toLocaleString('en-IN')}`;
   }
 
   async saveEditDistributorPurchase() {
@@ -11789,9 +11918,11 @@ class OwnerPortalApp {
     for (const r of this.editPurchaseRows) {
       const productName = (r.name || '').trim();
       const qty = parseInt(r.qty);
-      const distributorPrice = parseFloat(r.dPrice);
-      if (!productName || isNaN(qty) || qty <= 0 || isNaN(distributorPrice) || distributorPrice < 0) {
-        alert('Please fill out Product Name, Qty (>0), and Distributor Price for all rows.');
+      const distributorPrice = (r.dPrice !== undefined && r.dPrice !== null) ? String(r.dPrice).trim() : '';
+      const distNum = distributorPrice !== '' && /^-?\d+(\.\d+)?$/.test(distributorPrice) ? Number(distributorPrice) : 0;
+      const cPrice = parseFloat(r.cPrice) || 0;
+      if (!productName || isNaN(qty) || qty <= 0 || distNum < 0) {
+        alert('Please fill out Product Name and Qty (>0) for all rows, without negative prices.');
         return;
       }
       items.push({
@@ -11800,8 +11931,8 @@ class OwnerPortalApp {
         quantity: qty,
         distributorPrice,
         ownerPrice: parseFloat(r.oPrice) || 0,
-        customerPrice: parseFloat(r.cPrice) || 0,
-        itemTotal: qty * distributorPrice
+        customerPrice: cPrice,
+        itemTotal: qty * cPrice
       });
     }
 
@@ -11867,10 +11998,85 @@ class OwnerPortalApp {
     }
   }
 
-  // POS Billing System (Combined Products, Display Stock, Spare Parts)
+  getBillCustomerTotal(bill) {
+    return (bill?.items || []).reduce((s, it) => s + ((Number(it.quantity) || 0) * (Number(it.customerPrice) || 0)), 0);
+  }
+
+  formatDistributorPrice(val) {
+    if (val === null || val === undefined) return '—';
+    const s = String(val).trim();
+    if (!s) return '—';
+    if (/^-?\d+(\.\d+)?$/.test(s) && !/^0\d/.test(s)) {
+      return `₹${Number(s).toLocaleString('en-IN')}`;
+    }
+    return this.escapeHtml(s);
+  }
+
+  getOwnerProductsCatalog() {
+    const seen = new Map();
+    const distProds = this.distributorProducts || [];
+    const findDistProd = (item) => {
+      const dpId = (item.distributorProductId || '').trim();
+      const bc = (item.barcode || '').trim().toLowerCase();
+      const nm = (item.productName || '').trim().toLowerCase();
+      if (dpId) {
+        const byId = distProds.find(p => String(p.distributorProductId) === dpId);
+        if (byId) return byId;
+      }
+      if (bc) {
+        const byBc = distProds.find(p => (p.barcode || '').trim().toLowerCase() === bc);
+        if (byBc) return byBc;
+      }
+      if (nm) {
+        return distProds.find(p => (p.productName || '').trim().toLowerCase() === nm);
+      }
+      return null;
+    };
+
+    (this.purchaseBills || []).forEach(bill => {
+      (bill.items || []).forEach(item => {
+        if ((item.category || '').trim().toLowerCase() === 'display') return;
+        const bc = (item.barcode || '').trim();
+        const name = (item.productName || '').trim();
+        if (!name && !bc) return;
+        const dedupKey = bc ? `bc:${bc.toLowerCase()}` : `name:${name.toLowerCase()}`;
+        const qty = Number(item.quantity) || 0;
+        const matchedDist = findDistProd(item);
+
+        if (seen.has(dedupKey)) {
+          const existing = seen.get(dedupKey);
+          if (!matchedDist) existing.stock += qty;
+          return;
+        }
+
+        const itemId = matchedDist?.distributorProductId || item.distributorProductId || bc || name;
+        const liveStock = matchedDist ? Number(matchedDist.currentStock ?? 0) : qty;
+        const livePrice = Number(matchedDist?.customerPrice ?? item.customerPrice) || 0;
+
+        seen.set(dedupKey, {
+          type: 'owner',
+          typeName: 'Owner Product',
+          typeBadgeBg: '#ecfdf5',
+          typeBadgeColor: '#059669',
+          id: itemId,
+          distributorProductId: matchedDist?.distributorProductId || item.distributorProductId || '',
+          barcode: bc,
+          name: name || 'Unnamed',
+          category: item.category || 'Accessories',
+          price: livePrice,
+          stock: liveStock
+        });
+      });
+    });
+
+    return Array.from(seen.values());
+  }
+
+  // POS Billing System (Combined Products, Display Stock, Spare Parts, Owner Products)
   renderPOSPage() {
     const search = (this.posSearch || '').toLowerCase().trim();
     const activeTab = this.posTabFilter || 'all';
+    const ownerCatalog = this.getOwnerProductsCatalog();
 
     let catalog = [];
 
@@ -11931,27 +12137,32 @@ class OwnerPortalApp {
 
     // Owner Products — from purchase bills (Accessories/Other category items)
     if (activeTab === 'all' || activeTab === 'owner') {
-      const seen = new Set();
-      (this.purchaseBills || []).forEach(bill => {
-        (bill.items || []).forEach(item => {
-          if ((item.category || '').trim().toLowerCase() === 'display') return;
-          const bc = (item.barcode || '').trim();
-          const key = bc || item.productName;
-          if (seen.has(key)) return;
-          seen.add(key);
+      catalog.push(...ownerCatalog);
+      // Also include products from the main products list (admin-added products)
+      (this.products || []).forEach(p => {
+        const pId = p.productId || p.id || (p._id ? String(p._id) : '');
+        const bc = (p.barcode || p.sku || '').trim().toLowerCase();
+        const nm = (p.name || p.productName || '').trim().toLowerCase();
+        // Avoid duplicates already in ownerCatalog
+        const alreadyInCatalog = catalog.some(c =>
+          (bc && c.barcode && c.barcode.trim().toLowerCase() === bc) ||
+          (nm && c.name && c.name.trim().toLowerCase() === nm)
+        );
+        if (!alreadyInCatalog && (p.name || p.productName)) {
           catalog.push({
             type: 'owner',
             typeName: 'Owner Product',
             typeBadgeBg: '#ecfdf5',
             typeBadgeColor: '#059669',
-            id: bc || item.productName,
-            barcode: bc,
-            name: item.productName || 'Unnamed',
-            category: item.category || 'Accessories',
-            price: Number(item.customerPrice) || 0,
-            stock: Number(item.quantity) || 0
+            id: pId,
+            productId: pId,
+            barcode: p.barcode || p.sku || '',
+            name: p.name || p.productName || 'Unnamed',
+            category: p.category || 'Accessories',
+            price: Number(p.price || p.customerPrice) || 0,
+            stock: Number(p.quantity ?? p.stock) || 0
           });
-        });
+        }
       });
     }
 
@@ -12034,8 +12245,9 @@ class OwnerPortalApp {
               <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 20px; box-shadow: 0 4px 16px rgba(0,0,0,0.03); margin-bottom: 20px;">
                 <div style="display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap;">
                   <div style="flex: 1; min-width: 250px;">
-                    <input type="text" id="posSearchInput" placeholder="🔍 Scan barcode or search Product, Display, Spare name..."
+                    <input type="search" id="posSearchInput" name="pos_product_search" placeholder="🔍 Scan barcode or search Product, Display, Spare name..."
                       value="${this.escapeHtml(this.posSearch || '')}"
+                      autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
                       oninput="app.posSearch = this.value; app.renderPage('admin-pos');"
                       onkeydown="if(event.key === 'Enter'){ event.preventDefault(); app.handlePOSBarcodeScan(this.value); }"
                       style="width: 100%; padding: 12px 16px; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 15px; color: #0f172a; outline: none;"
@@ -12051,7 +12263,7 @@ class OwnerPortalApp {
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                   <button onclick="app.posTabFilter='all'; app.renderPage('admin-pos')"
                     style="padding: 8px 16px; border-radius: 9999px; font-weight: 700; font-size: 13px; cursor: pointer; border: none; transition: all 0.2s; ${activeTab === 'all' ? 'background:#0f172a; color:#ffffff;' : 'background:#f1f5f9; color:#475569;'}">
-                    🌐 All Items (${(this.products || []).length + (this.displayStock || []).length + (this.sparePartsStock || []).length + (this.purchaseBills || []).reduce((s,b)=>(b.items||[]).filter(i=>(i.category||'').toLowerCase()!=='display').length+s,0)})
+                    🌐 All Items (${(this.products || []).length + (this.displayStock || []).length + (this.sparePartsStock || []).length + ownerCatalog.length})
                   </button>
                   <button onclick="app.posTabFilter='product'; app.renderPage('admin-pos')"
                     style="padding: 8px 16px; border-radius: 9999px; font-weight: 700; font-size: 13px; cursor: pointer; border: none; transition: all 0.2s; ${activeTab === 'product' ? 'background:#2563eb; color:#ffffff;' : 'background:#dbeafe; color:#1d4ed8;'}">
@@ -12067,8 +12279,7 @@ class OwnerPortalApp {
                   </button>
                   <button onclick="app.posTabFilter='owner'; app.renderPage('admin-pos')"
                     style="padding: 8px 16px; border-radius: 9999px; font-weight: 700; font-size: 13px; cursor: pointer; border: none; transition: all 0.2s; ${activeTab === 'owner' ? 'background:#059669; color:#ffffff;' : 'background:#ecfdf5; color:#065f46;'}">
-                    📦 Owner Products (${(this.purchaseBills || []).reduce((s,b)=>(b.items||[]).filter(i=>(i.category||'').toLowerCase()!=='display').length+s,0)})
-                  </button>
+                    📦 Owner Products (${ownerCatalog.length})
                   </button>
                 </div>
               </div>
@@ -12116,7 +12327,7 @@ class OwnerPortalApp {
                         <div style="font-size: 18px; font-weight: 800; color: #059669;">
                           ₹${item.price.toLocaleString('en-IN')}
                         </div>
-                        <button data-action="add-to-pos-cart" data-type="${item.type}" data-id="${item.id}"
+                        <button data-action="add-to-pos-cart" data-type="${item.type}" data-id="${this.escapeHtml(String(item.id))}"
                           ${item.stock <= 0 ? 'disabled' : ''}
                           style="background: ${item.stock > 0 ? '#2563eb' : '#cbd5e1'}; color: #ffffff; border: none; padding: 8px 14px; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: ${item.stock > 0 ? 'pointer' : 'not-allowed'}; display: flex; align-items: center; gap: 6px;">
                           🛒 Add
@@ -12303,6 +12514,17 @@ class OwnerPortalApp {
       if (prodMatch) matched = { type: 'product', id: prodMatch.productId || prodMatch.id || (prodMatch._id ? String(prodMatch._id) : '') };
     }
 
+    // 3b. Check exact barcode or ID match in Owner Products
+    const ownerCatalog = this.getOwnerProductsCatalog();
+    if (!matched) {
+      const ownerMatch = ownerCatalog.find(o =>
+        (o.barcode && String(o.barcode).trim().toLowerCase() === term) ||
+        (o.distributorProductId && String(o.distributorProductId).trim().toLowerCase() === term) ||
+        (o.id && String(o.id).trim().toLowerCase() === term)
+      );
+      if (ownerMatch) matched = { type: 'owner', id: ownerMatch.id };
+    }
+
     // 4. Substring barcode match fallback
     if (!matched) {
       const dispSub = (this.displayStock || []).find(d =>
@@ -12327,6 +12549,13 @@ class OwnerPortalApp {
         (p.name && String(p.name).toLowerCase().includes(term))
       );
       if (prodSub) matched = { type: 'product', id: prodSub.productId || prodSub.id || (prodSub._id ? String(prodSub._id) : '') };
+    }
+    if (!matched) {
+      const ownerSub = ownerCatalog.find(o =>
+        (o.barcode && String(o.barcode).toLowerCase().includes(term)) ||
+        (o.name && String(o.name).toLowerCase().includes(term))
+      );
+      if (ownerSub) matched = { type: 'owner', id: ownerSub.id };
     }
 
     if (matched) {
@@ -12388,6 +12617,26 @@ class OwnerPortalApp {
           barcode: s.barcode || s.partId || sId,
           price: Number(s.customerPrice || s.price) || 0,
           stock: Number(s.stock) || 0
+        };
+      }
+    } else if (type === 'owner') {
+      const ownerCatalog = this.getOwnerProductsCatalog();
+      const targetId = String(id || '');
+      const o = ownerCatalog.find(x =>
+        String(x.id) === targetId ||
+        (x.distributorProductId && String(x.distributorProductId) === targetId) ||
+        (x.barcode && String(x.barcode) === targetId) ||
+        x.name === targetId
+      );
+      if (o) {
+        item = {
+          type: 'owner',
+          typeName: 'Owner Product',
+          id: o.id,
+          name: o.name,
+          barcode: o.barcode || o.id,
+          price: Number(o.price) || 0,
+          stock: Number(o.stock) || 0
         };
       }
     }
@@ -12498,6 +12747,7 @@ class OwnerPortalApp {
           this.loadProductsFromStorage ? this.loadProductsFromStorage() : Promise.resolve(),
           this.loadDisplayStockFromStorage ? this.loadDisplayStockFromStorage() : Promise.resolve(),
           this.loadSparePartsFromStorage ? this.loadSparePartsFromStorage() : Promise.resolve(),
+          this.loadDistributorProductsFromStorage ? this.loadDistributorProductsFromStorage() : Promise.resolve(),
           this.loadSalesRecordsFromStorage ? this.loadSalesRecordsFromStorage() : Promise.resolve()
         ]);
 
@@ -12698,17 +12948,24 @@ class OwnerPortalApp {
       doc.text("Total", 175, y);
 
       y += 8;
+      let pdfGrandTotal = 0;
       bill.items.forEach((item, idx) => {
         if (y > 270) {
           doc.addPage();
           y = 20;
         }
+        const cPrice = Number(item.customerPrice) || 0;
+        const qty = Number(item.quantity) || 0;
+        const lineTotal = qty * cPrice;
+        pdfGrandTotal += lineTotal;
+        const dRaw = item.distributorPrice !== undefined && item.distributorPrice !== null ? String(item.distributorPrice).trim() : '';
+        const dDisplay = !dRaw ? '-' : (/^-?\d+(\.\d+)?$/.test(dRaw) && !/^0\d/.test(dRaw) ? `Rs.${dRaw}` : dRaw);
         doc.text(String(idx + 1), 16, y);
         doc.text(String(item.productName || '').substring(0, 30), 28, y);
         doc.text(String(item.barcode || '-'), 90, y);
-        doc.text(String(item.quantity), 125, y);
-        doc.text(`Rs.${item.distributorPrice}`, 145, y);
-        doc.text(`Rs.${item.itemTotal || (item.quantity * item.distributorPrice)}`, 175, y);
+        doc.text(String(qty), 125, y);
+        doc.text(dDisplay, 145, y);
+        doc.text(`Rs.${lineTotal}`, 175, y);
         y += 7;
       });
 
@@ -12717,7 +12974,7 @@ class OwnerPortalApp {
       doc.setFontSize(12);
       doc.text(`Total Products: ${bill.totalProducts}`, 14, y);
       doc.text(`Total Quantity: ${bill.totalQuantity}`, 70, y);
-      doc.text(`Grand Total: Rs.${bill.totalAmount}`, 140, y);
+      doc.text(`Grand Total: Rs.${pdfGrandTotal}`, 140, y);
 
       doc.save(`Purchase-Bill-${bill.billNumber}.pdf`);
     } else {
