@@ -2099,79 +2099,66 @@ class OwnerPortalApp {
 
   renderTrackingForm() {
     return `
-      <div id="trackingForm" style="display: none; background-color: rgba(30, 41, 59, 0.5); border: 1px solid #334155; border-radius: 12px; padding: 24px; margin-bottom: 32px;">
-        
-        <!-- Barcode display and print buttons at the top of the form -->
-        <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
-          <!-- Barcode display -->
-          <div style="background:#fff; padding:8px; border-radius:8px; text-align:center; display:inline-block; flex-shrink: 0;">
-            <canvas id="formBarcodeCanvas" style="display:none; max-width:100%;"></canvas>
-          </div>
-          <!-- Print buttons -->
-          <div style="display:flex; flex-direction:column; gap:8px;">
+      <div id="trackingForm" style="display: none; background-color: rgba(30, 41, 59, 0.5); border: 1px solid #334155; border-radius: 12px; padding: 14px 16px; margin-bottom: 16px;">
+
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+          <h3 style="margin:0; font-size:15px;">Add New Tracking Record</h3>
+          <div style="display:flex; gap:6px;">
             <button type="button" onclick="app.printTrackingLabel(document.getElementById('newTrackingQRId').value, document.getElementById('newTrackingCustomer')?.value, document.getElementById('newTrackingDevice')?.value)"
-              style="background:#1e293b; color:#fff; border:none; border-radius:6px; padding:7px 16px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">
-              🏷️ Print Label (Browser)
+              style="background:#1e293b; color:#fff; border:none; border-radius:6px; padding:5px 12px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">
+              🏷️ Print
             </button>
             <button type="button" onclick="app.printTSCLabel(document.getElementById('newTrackingQRId').value, document.getElementById('newTrackingCustomer')?.value, document.getElementById('newTrackingDevice')?.value)"
-              style="background:#ea580c; color:#fff; border:none; border-radius:6px; padding:7px 16px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">
-              🖶 TSC Printer (.prn)
+              style="background:#ea580c; color:#fff; border:none; border-radius:6px; padding:5px 12px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">
+              🖶 TSC
             </button>
+            <canvas id="formBarcodeCanvas" style="display:none; max-width:100%;"></canvas>
           </div>
         </div>
 
-        <h3 style="margin-bottom: 24px;">Add New Tracking Record</h3>
-
         <!-- Barcode scan lookup -->
-        <div style="background:rgba(16,185,129,0.1); border:1px solid #10b981; border-radius:8px; padding:12px 16px; margin-bottom:20px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-          <span style="font-size:13px; font-weight:700; color:#10b981; white-space:nowrap;">📷 Scan Barcode:</span>
-          <input type="text" id="barcodeScanInput" placeholder="Scan or type barcode to lookup tracking..."
-            style="flex:1; min-width:200px; padding:8px 12px; border:1px solid #334155; border-radius:6px; background:rgba(30,41,59,0.8); color:#fff; font-size:13px;"
+        <div style="background:rgba(16,185,129,0.1); border:1px solid #10b981; border-radius:8px; padding:8px 12px; margin-bottom:10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span style="font-size:12px; font-weight:700; color:#10b981; white-space:nowrap;">📷 Scan:</span>
+          <input type="text" id="barcodeScanInput" placeholder="Scan or type barcode..."
+            style="flex:1; min-width:160px; padding:6px 10px; border:1px solid #334155; border-radius:6px; background:rgba(30,41,59,0.8); color:#fff; font-size:12px;"
             oninput="app.handleBarcodeScan(this.value)"
             onkeydown="if(event.key==='Enter'){app.lookupBarcode(this.value);}">
           <button type="button" onclick="app.openMobileCameraBarcodeScanner('tracking-form')"
-            style="background:linear-gradient(135deg, #4f46e5, #3b82f6); color:#fff; border:none; border-radius:6px; padding:8px 16px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; display:flex; align-items:center; gap:6px;">
-            📷 Camera Scan
-          </button>
+            style="background:linear-gradient(135deg,#4f46e5,#3b82f6); color:#fff; border:none; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">📷 Camera</button>
           <button onclick="app.lookupBarcode(document.getElementById('barcodeScanInput').value)"
-            style="background:#10b981; color:#fff; border:none; border-radius:6px; padding:8px 16px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;">
-            🔍 Lookup
-          </button>
+            style="background:#10b981; color:#fff; border:none; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">🔍</button>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+        <!-- Row 1: QR ID, Password, Contact, Customer -->
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:10px; margin-bottom:10px;">
           <div class="form-field">
-            <label class="form-label">QR ID * <span style="font-size:11px; color:#10b981;">(auto-generated)</span></label>
-            <input type="text" class="input" id="newTrackingQRId"
-              oninput="app._renderFormBarcode(this.value)"
-              placeholder="Auto-generated from 01518">
+            <label class="form-label" style="font-size:11px; margin-bottom:3px;">QR ID *</label>
+            <input type="text" class="input" id="newTrackingQRId" oninput="app._renderFormBarcode(this.value)" placeholder="Auto-generated" style="padding:7px 10px; font-size:13px;">
           </div>
           <div class="form-field">
-            <label class="form-label">Password *</label>
-            <input type="text" class="input" placeholder="Enter password" id="newTrackingPassword">
-          </div>
-        </div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
-          <div class="form-field">
-            <label class="form-label">Contact Number</label>
-            <input type="tel" class="input" placeholder="Enter contact number" id="newTrackingContact">
+            <label class="form-label" style="font-size:11px; margin-bottom:3px;">Password *</label>
+            <input type="text" class="input" placeholder="Password" id="newTrackingPassword" style="padding:7px 10px; font-size:13px;">
           </div>
           <div class="form-field">
-            <label class="form-label">Customer Name *</label>
-            <input type="text" class="input" placeholder="Enter customer name" id="newTrackingCustomer">
+            <label class="form-label" style="font-size:11px; margin-bottom:3px;">Contact</label>
+            <input type="tel" class="input" placeholder="Contact number" id="newTrackingContact" style="padding:7px 10px; font-size:13px;">
+          </div>
+          <div class="form-field">
+            <label class="form-label" style="font-size:11px; margin-bottom:3px;">Customer Name *</label>
+            <input type="text" class="input" placeholder="Customer name" id="newTrackingCustomer" style="padding:7px 10px; font-size:13px;">
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+        <!-- Row 2: Device, Est. Days, IMEI, Address -->
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:10px; margin-bottom:10px;">
           <div class="form-field">
-            <label class="form-label">Device Model *</label>
-            <input type="text" class="input" placeholder="Enter device model" id="newTrackingDevice">
+            <label class="form-label" style="font-size:11px; margin-bottom:3px;">Device Model *</label>
+            <input type="text" class="input" placeholder="Device model" id="newTrackingDevice" style="padding:7px 10px; font-size:13px;">
           </div>
           <div class="form-field">
-            <label class="form-label">Estimated Completion</label>
-            <select class="input" id="newTrackingDays" style="background-color:rgba(51,65,85,0.5); color:#f8fafc;">
-              <option value="0">📅 Same Day</option>
+            <label class="form-label" style="font-size:11px; margin-bottom:3px;">Est. Completion</label>
+            <select class="input" id="newTrackingDays" style="background-color:rgba(51,65,85,0.5); color:#f8fafc; padding:7px 10px; font-size:13px;">
+              <option value="0">Same Day</option>
               <option value="1">1 Day</option>
               <option value="2">2 Days</option>
               <option value="3">3 Days</option>
@@ -2183,155 +2170,104 @@ class OwnerPortalApp {
               <option value="30">1 Month</option>
             </select>
           </div>
+          <div class="form-field">
+            <label class="form-label" style="font-size:11px; margin-bottom:3px;">IMEI <span style="color:#94a3b8;">(Optional)</span></label>
+            <div style="display:flex; gap:4px;">
+              <input type="text" class="input" placeholder="15-digit IMEI" id="newTrackingIMEI" maxlength="20" style="flex:1; font-family:monospace; padding:7px 10px; font-size:13px;">
+              <button type="button" onclick="app._scanToTrackingField('newTrackingIMEI')" style="background:#4f46e5; color:#fff; border:none; border-radius:6px; padding:7px 8px; font-size:11px; cursor:pointer;">📷</button>
+            </div>
+          </div>
+          <div class="form-field">
+            <label class="form-label" style="font-size:11px; margin-bottom:3px;">Address</label>
+            <input type="text" class="input" placeholder="Customer address" id="newTrackingAddress" style="padding:7px 10px; font-size:13px;">
+          </div>
         </div>
 
-        <!-- IMEI — Optional -->
-        <div style="display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 16px;">
+        <!-- Row 3: Date In, Date Out, Status, Issue -->
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 2fr; gap:10px; margin-bottom:10px;">
           <div class="form-field">
-            <label class="form-label">IMEI Number <span style="font-size:11px; color:#94a3b8; font-weight:400;">(Optional)</span></label>
-            <div style="display:flex; gap:6px; align-items:center;">
-              <input type="text" class="input" placeholder="15-digit IMEI" id="newTrackingIMEI"
-                maxlength="20" style="flex:1; font-family:monospace; letter-spacing:1px;">
-              <button type="button" onclick="app._scanToTrackingField('newTrackingIMEI')"
-                style="background:#4f46e5; color:#fff; border:none; border-radius:6px; padding:7px 10px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">
-                📷
-              </button>
+            <label class="form-label" style="font-size:11px; margin-bottom:3px;">📥 Date In</label>
+            <input type="date" class="input" id="newTrackingDateIn" style="background-color:rgba(51,65,85,0.5); color:#f8fafc; padding:7px 10px; font-size:13px;">
+          </div>
+          <div class="form-field">
+            <label class="form-label" style="font-size:11px; margin-bottom:3px;">📤 Date Out</label>
+            <input type="date" class="input" id="newTrackingDateOut" style="background-color:rgba(51,65,85,0.5); color:#f8fafc; padding:7px 10px; font-size:13px;">
+          </div>
+          <div class="form-field">
+            <label class="form-label" style="font-size:11px; margin-bottom:3px;">Initial Status</label>
+            <select class="input" id="newTrackingStatus" style="background-color:rgba(51,65,85,0.5); color:#f8fafc; padding:7px 10px; font-size:13px;">
+              <option value="Received">📥 Received</option>
+              <option value="Diagnostics">🔍 Diagnostics</option>
+              <option value="Return">↩️ Return</option>
+              <option value="In Progress">🔧 In Progress</option>
+              <option value="Parts Ordered">📦 Parts Ordered</option>
+              <option value="Quality Check">✅ Quality Check</option>
+              <option value="Ready for Pickup">📢 Ready for Pickup</option>
+              <option value="Completed">🎉 Completed</option>
+              <option value="Delivered">🚀 Delivered</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label class="form-label" style="font-size:11px; margin-bottom:3px;">Issue Description *</label>
+            <textarea class="input" placeholder="Describe the issue..." id="newTrackingIssue" rows="2" style="padding:7px 10px; font-size:13px; resize:vertical;"></textarea>
+          </div>
+        </div>
+
+        <!-- Payment Details — compact row -->
+        <div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.3); border-radius:8px; padding:10px 12px; margin-bottom:10px;">
+          <div style="font-size:12px; font-weight:700; color:#10b981; margin-bottom:8px;">💰 Payment Details</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr 1fr; gap:10px;">
+            <div class="form-field">
+              <label class="form-label" style="font-size:11px; margin-bottom:3px;">Full Price (₹)</label>
+              <input type="number" class="input" placeholder="0" id="newTrackingAmount" min="0" step="1" style="padding:7px 10px; font-size:13px;"
+                oninput="var f=Number(this.value)||0,a=Number(document.getElementById('newTrackingAdvance').value)||0,p=Number(document.getElementById('newTrackingPaid').value)||0,t=a+p;document.getElementById('newTrackingTotalReceived').value=t;document.getElementById('newTrackingBalance').value=Math.max(0,f-t);">
+            </div>
+            <div class="form-field">
+              <label class="form-label" style="font-size:11px; margin-bottom:3px;">Advance (₹)</label>
+              <input type="number" class="input" placeholder="0" id="newTrackingAdvance" min="0" step="1" style="padding:7px 10px; font-size:13px;"
+                oninput="var f=Number(document.getElementById('newTrackingAmount').value)||0,a=Number(this.value)||0,p=Number(document.getElementById('newTrackingPaid').value)||0,t=a+p;document.getElementById('newTrackingTotalReceived').value=t;document.getElementById('newTrackingBalance').value=Math.max(0,f-t);">
+            </div>
+            <div class="form-field">
+              <label class="form-label" style="font-size:11px; margin-bottom:3px;">Paid (₹)</label>
+              <input type="number" class="input" placeholder="0" id="newTrackingPaid" min="0" step="1" style="padding:7px 10px; font-size:13px;"
+                oninput="var f=Number(document.getElementById('newTrackingAmount').value)||0,a=Number(document.getElementById('newTrackingAdvance').value)||0,p=Number(this.value)||0,t=a+p;document.getElementById('newTrackingTotalReceived').value=t;document.getElementById('newTrackingBalance').value=Math.max(0,f-t);">
+            </div>
+            <div class="form-field">
+              <label class="form-label" style="font-size:11px; margin-bottom:3px;">Total Received (₹)</label>
+              <input type="number" class="input" placeholder="0" id="newTrackingTotalReceived" min="0" readonly style="background:rgba(16,185,129,0.1); color:#10b981; font-weight:700; padding:7px 10px; font-size:13px;">
+            </div>
+            <div class="form-field">
+              <label class="form-label" style="font-size:11px; margin-bottom:3px;">Balance (₹)</label>
+              <input type="number" class="input" placeholder="0" id="newTrackingBalance" min="0" readonly style="background:rgba(239,68,68,0.1); color:#f87171; font-weight:700; padding:7px 10px; font-size:13px;">
             </div>
           </div>
         </div>
 
-        <!-- ── Spare Parts Used ── -->
-        <div style="margin-bottom: 24px; background: rgba(15,23,42,0.6); border: 1px solid #334155; border-radius: 10px; padding: 16px;">
-          <label style="font-size:13px; font-weight:700; color:#38bdf8; display:block; margin-bottom:10px;">🔩 Spare Parts Used (Optional)</label>
-          <div style="display:flex; gap:8px; margin-bottom:10px;">
-            <input type="text" id="sparePartScanInput"
-              placeholder="Scan or type spare part / display barcode or name..."
-              style="flex:1; padding:9px 12px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:7px; font-size:13px; font-family:monospace;"
+        <!-- Spare Parts -->
+        <div style="margin-bottom:10px; background:rgba(15,23,42,0.6); border:1px solid #334155; border-radius:8px; padding:10px 12px;">
+          <label style="font-size:12px; font-weight:700; color:#38bdf8; display:block; margin-bottom:6px;">🔩 Spare Parts Used (Optional)</label>
+          <div style="display:flex; gap:6px; margin-bottom:6px;">
+            <input type="text" id="sparePartScanInput" placeholder="Scan or type spare part barcode or name..."
+              style="flex:1; padding:7px 10px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:7px; font-size:12px; font-family:monospace;"
               onkeydown="if(event.key==='Enter'){event.preventDefault();app.addSparePartToTracking();}">
             <button type="button" onclick="app.addSparePartToTracking()"
-              style="background:#0ea5e9; color:#fff; border:none; border-radius:7px; padding:9px 16px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;">
-              ➕ Add
-            </button>
+              style="background:#0ea5e9; color:#fff; border:none; border-radius:7px; padding:7px 12px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">➕ Add</button>
           </div>
           <div id="sparePartsUsedList">
             ${(this.newTrackingSpares || []).length === 0
-        ? `<div style="color:#64748b; font-size:12px; text-align:center; padding:8px 0;">No items added yet. Scan a barcode above.</div>`
+        ? `<div style="color:#64748b; font-size:11px; text-align:center; padding:4px 0;">No items added yet.</div>`
         : (this.newTrackingSpares || []).map((sp, i) => `
-                <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; border-radius:6px; padding:8px 12px; margin-bottom:6px;">
-                  <div>
-                    <span style="color:#f8fafc; font-weight:700; font-size:13px;">${this.escapeHtml(sp.partName)}</span>
-                    <span style="color:#94a3b8; font-size:11px; margin-left:8px;">ID: ${this.escapeHtml(sp.partId || '')}</span>
-                    <span style="color:#34d399; font-size:11px; margin-left:8px;">Stock: ${sp.stock}</span>
-                  </div>
-                  <button type="button" onclick="app.removeSparePartFromTracking(${i})"
-                    style="background:transparent; border:none; color:#ef4444; font-size:16px; cursor:pointer; padding:0 4px;">🗑️</button>
-                </div>
-              `).join('')
+                <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; border-radius:6px; padding:6px 10px; margin-bottom:4px;">
+                  <span style="color:#f8fafc; font-weight:700; font-size:12px;">${this.escapeHtml(sp.partName)}</span>
+                  <button type="button" onclick="app.removeSparePartFromTracking(${i})" style="background:transparent; border:none; color:#ef4444; font-size:14px; cursor:pointer;">🗑️</button>
+                </div>`).join('')
       }
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
-          <div class="form-field">
-            <label class="form-label">📥 Date In <span style="font-size:11px; color:#10b981;">(item received)</span></label>
-            <input type="date" class="input" id="newTrackingDateIn"
-              style="background-color:rgba(51,65,85,0.5); color:#f8fafc;">
-          </div>
-          <div class="form-field">
-            <label class="form-label">📤 Date Out <span style="font-size:11px; color:#94a3b8;">(item returned)</span></label>
-            <input type="date" class="input" id="newTrackingDateOut"
-              style="background-color:rgba(51,65,85,0.5); color:#f8fafc;">
-          </div>
-        </div>
-
-        <div class="form-field" style="margin-bottom: 16px;">
-          <label class="form-label">Address</label>
-          <input type="text" class="input" placeholder="Enter customer address" id="newTrackingAddress">
-        </div>
-
-        <!-- Amount Section -->
-        <div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.3); border-radius:10px; padding:16px; margin-bottom:16px;">
-          <div style="font-size:13px; font-weight:700; color:#10b981; margin-bottom:12px;">💰 Payment Details</div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom:12px;">
-            <div class="form-field">
-              <label class="form-label">Full Price (₹) *</label>
-              <input type="number" class="input" placeholder="0" id="newTrackingAmount" min="0" step="1"
-                oninput="
-                  var full = Number(this.value)||0;
-                  var adv  = Number(document.getElementById('newTrackingAdvance').value)||0;
-                  var paid = Number(document.getElementById('newTrackingPaid').value)||0;
-                  var tot  = adv + paid;
-                  document.getElementById('newTrackingTotalReceived').value = tot;
-                  document.getElementById('newTrackingBalance').value = Math.max(0, full - tot);
-                ">
-              <small style="color:#94a3b8;font-size:10px;">Owner reference only — not shown in sales</small>
-            </div>
-            <div class="form-field">
-              <label class="form-label">Advance Received (₹)</label>
-              <input type="number" class="input" placeholder="0" id="newTrackingAdvance" min="0" step="1"
-                oninput="
-                  var full = Number(document.getElementById('newTrackingAmount').value)||0;
-                  var adv  = Number(this.value)||0;
-                  var paid = Number(document.getElementById('newTrackingPaid').value)||0;
-                  var tot  = adv + paid;
-                  document.getElementById('newTrackingTotalReceived').value = tot;
-                  document.getElementById('newTrackingBalance').value = Math.max(0, full - tot);
-                ">
-              <small style="color:#10b981;font-size:10px;">Shows in Today's Sales</small>
-            </div>
-          </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
-            <div class="form-field">
-              <label class="form-label">Paid Amount (₹)</label>
-              <input type="number" class="input" placeholder="0" id="newTrackingPaid" min="0" step="1"
-                oninput="
-                  var full = Number(document.getElementById('newTrackingAmount').value)||0;
-                  var adv  = Number(document.getElementById('newTrackingAdvance').value)||0;
-                  var paid = Number(this.value)||0;
-                  var tot  = adv + paid;
-                  document.getElementById('newTrackingTotalReceived').value = tot;
-                  document.getElementById('newTrackingBalance').value = Math.max(0, full - tot);
-                ">
-              <small style="color:#94a3b8;font-size:10px;">Additional payment received</small>
-            </div>
-            <div class="form-field">
-              <label class="form-label">Total Received (₹)</label>
-              <input type="number" class="input" placeholder="0" id="newTrackingTotalReceived" min="0" step="1" readonly
-                style="background:rgba(16,185,129,0.1); color:#10b981; font-weight:700;">
-              <small style="color:#94a3b8;font-size:10px;">Advance + Paid</small>
-            </div>
-            <div class="form-field">
-              <label class="form-label">Balance Amount (₹)</label>
-              <input type="number" class="input" placeholder="0" id="newTrackingBalance" min="0" step="1" readonly
-                style="background:rgba(239,68,68,0.1); color:#f87171; font-weight:700;">
-              <small style="color:#94a3b8;font-size:10px;">Full − Total Received</small>
-            </div>
-          </div>
-        </div>
-
-        <div class="form-field" style="margin-bottom: 16px;">
-          <label class="form-label">Issue Description *</label>
-          <textarea class="input" placeholder="Describe the issue..." id="newTrackingIssue" rows="3"></textarea>
-        </div>
-
-        <div class="form-field" style="margin-bottom: 24px;">
-          <label class="form-label">Initial Status</label>
-          <select class="input" id="newTrackingStatus" style="background-color: rgba(51, 65, 85, 0.5); color: #f8fafc;">
-            <option value="Received">📥 Received</option>
-            <option value="Diagnostics">🔍 Diagnostics</option>
-            <option value="Return">↩️ Return</option>
-            <option value="In Progress">🔧 In Progress</option>
-            <option value="Parts Ordered">📦 Parts Ordered</option>
-            <option value="Quality Check">✅ Quality Check</option>
-            <option value="Ready for Pickup">📢 Ready for Pickup</option>
-            <option value="Completed">🎉 Completed</option>
-            <option value="Delivered">🚀 Delivered</option>
-          </select>
-        </div>
-
-        <div style="display: flex; gap: 12px;">
-          <button class="btn btn-primary" data-action="save-new-tracking" style="flex: 1;">Save Tracking</button>
-          <button class="btn btn-secondary" data-action="toggle-tracking-form" style="flex: 1;">Cancel</button>
+        <div style="display:flex; gap:10px;">
+          <button class="btn btn-primary" data-action="save-new-tracking" style="flex:1; padding:9px;">Save Tracking</button>
+          <button class="btn btn-secondary" data-action="toggle-tracking-form" style="flex:1; padding:9px;">Cancel</button>
         </div>
       </div>
     `
