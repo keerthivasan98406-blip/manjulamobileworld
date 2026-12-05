@@ -3134,71 +3134,34 @@ class OwnerPortalApp {
           </div>
 
           <!-- Add Sale Form -->
-          <div id="salesForm" style="display:none; background: rgba(255,255,255,0.95); border: 2px solid #dc2626; border-radius: 12px; padding: 24px; margin-bottom: 24px;">
-            <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 16px; color: #000;">New Sale Record</h3>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+          <div id="salesForm" style="display:none; background:rgba(255,255,255,0.95); border:2px solid #dc2626; border-radius:12px; padding:14px 16px; margin-bottom:16px;">
+            <h3 style="font-size:15px; font-weight:700; margin-bottom:10px; color:#000;">New Sale Record</h3>
+
+            <!-- Row 1: Customer Name, Phone, Address, Date -->
+            <div style="display:grid; grid-template-columns:1fr 1fr 1.5fr 1fr; gap:10px; margin-bottom:10px;">
               <div>
-                <label style="font-size: 13px; font-weight: 600; color: #374151; display: block; margin-bottom: 4px;">Customer Name *</label>
-                <input class="input" id="sale_customerName" placeholder="Enter customer name" style="width:100%;">
-              </div>
-              <div>
-                <label style="font-size: 13px; font-weight: 600; color: #374151; display: block; margin-bottom: 4px;">Phone Number *</label>
-                <input class="input" id="sale_phoneNumber" placeholder="Enter phone number" style="width:100%;">
-              </div>
-              <div style="grid-column: 1/-1;">
-                <label style="font-size: 13px; font-weight: 600; color: #374151; display: block; margin-bottom: 4px;">Address</label>
-                <input class="input" id="sale_customerAddress" placeholder="Enter customer address" style="width:100%;">
-              </div>
-
-              <!-- ── PRODUCTS SECTION ── -->
-              <div style="grid-column: 1/-1;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                  <label style="font-size:13px; font-weight:700; color:#374151;">Products *</label>
-                  <button type="button" onclick="app.addSaleProductRow()"
-                    style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:5px 14px; font-size:12px; font-weight:700; cursor:pointer;">
-                    + Add Product
-                  </button>
-                </div>
-
-                <!-- Barcode / IMEI scan row -->
-                <div style="display:flex; gap:8px; align-items:center; margin-bottom:10px; background:#f0fdf4; border:1.5px solid #86efac; border-radius:8px; padding:8px 12px;">
-                  <span style="font-size:12px; font-weight:700; color:#15803d; white-space:nowrap;">🔍 Scan Barcode:</span>
-                  <input id="sale_barcode_scan" placeholder="Scan or type barcode / product name..." autocomplete="off"
-                    style="flex:1; padding:7px 10px; border:1px solid #86efac; border-radius:6px; font-size:13px; color:#111; background:#fff; outline:none;"
-                    oninput="app.onSaleBarcodeInput(this.value)"
-                    onkeydown="if(event.key==='Enter'){event.preventDefault();app.addSaleItemByBarcode(this.value);}">
-                  <button type="button" onclick="app.addSaleItemByBarcode(document.getElementById('sale_barcode_scan').value)"
-                    style="background:#15803d; color:#fff; border:none; border-radius:6px; padding:7px 14px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">
-                    + Scan &amp; Add
-                  </button>
-                  <button type="button" onclick="app.openSaleBarcodeCamera()"
-                    style="background:#4f46e5; color:#fff; border:none; border-radius:6px; padding:7px 12px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">
-                    📷 Camera
-                  </button>
-                </div>
-
-                <!-- Column headers -->
-                <div style="display:grid; grid-template-columns:2fr 1.2fr 0.8fr 1fr 1fr 32px; gap:6px; margin-bottom:4px; padding:0 2px;">
-                  <span style="font-size:11px; font-weight:700; color:#6b7280;">Product Name</span>
-                  <span style="font-size:11px; font-weight:700; color:#6b7280;">Category</span>
-                  <span style="font-size:11px; font-weight:700; color:#6b7280;">Qty</span>
-                  <span style="font-size:11px; font-weight:700; color:#6b7280;">Amount (₹)</span>
-                  <span style="font-size:11px; font-weight:700; color:#6b7280;">Discount (₹)</span>
-                  <span></span>
-                </div>
-
-                <!-- Product rows container -->
-                <div id="sale_items_container"></div>
-              </div>
-              <!-- ── END PRODUCTS ── -->
-
-              <div>
-                <label style="font-size: 13px; font-weight: 600; color: #374151; display: block; margin-bottom: 4px;">Purchase Date *</label>
-                <input class="input" type="date" id="sale_purchaseDate" value="${new Date().toISOString().split('T')[0]}" style="width:100%;">
+                <label style="font-size:11px; font-weight:600; color:#374151; display:block; margin-bottom:3px;">Customer Name *</label>
+                <input class="input" id="sale_customerName" placeholder="Customer name" style="width:100%; padding:7px 10px; font-size:13px;">
               </div>
               <div>
-                <label style="font-size: 13px; font-weight: 600; color: #374151; display: block; margin-bottom: 4px;">Warranty Period</label>
-                <select class="input" id="sale_warrantyPeriod" style="width:100%;">
+                <label style="font-size:11px; font-weight:600; color:#374151; display:block; margin-bottom:3px;">Phone Number *</label>
+                <input class="input" id="sale_phoneNumber" placeholder="Phone number" style="width:100%; padding:7px 10px; font-size:13px;">
+              </div>
+              <div>
+                <label style="font-size:11px; font-weight:600; color:#374151; display:block; margin-bottom:3px;">Address</label>
+                <input class="input" id="sale_customerAddress" placeholder="Customer address" style="width:100%; padding:7px 10px; font-size:13px;">
+              </div>
+              <div>
+                <label style="font-size:11px; font-weight:600; color:#374151; display:block; margin-bottom:3px;">Purchase Date *</label>
+                <input class="input" type="date" id="sale_purchaseDate" value="${new Date().toISOString().split('T')[0]}" style="width:100%; padding:7px 10px; font-size:13px;">
+              </div>
+            </div>
+
+            <!-- Row 2: Warranty, IMEI, Notes -->
+            <div style="display:grid; grid-template-columns:1fr 1fr 2fr; gap:10px; margin-bottom:10px;">
+              <div>
+                <label style="font-size:11px; font-weight:600; color:#374151; display:block; margin-bottom:3px;">Warranty Period</label>
+                <select class="input" id="sale_warrantyPeriod" style="width:100%; padding:7px 10px; font-size:13px;">
                   <option value="">No Warranty</option>
                   <option value="1 Month">1 Month</option>
                   <option value="3 Months">3 Months</option>
@@ -3207,59 +3170,69 @@ class OwnerPortalApp {
                   <option value="2 Years">2 Years</option>
                 </select>
               </div>
-
-              <!-- IMEI Number -->
               <div>
-                <label style="font-size: 13px; font-weight: 600; color: #374151; display: block; margin-bottom: 4px;">IMEI Number <span style="font-weight:400; color:#9ca3af;">(Optional)</span></label>
-                <input class="input" id="sale_imei" placeholder="15-digit IMEI number" maxlength="20" style="width:100%; font-family:monospace; letter-spacing:1px;">
+                <label style="font-size:11px; font-weight:600; color:#374151; display:block; margin-bottom:3px;">IMEI <span style="font-weight:400; color:#9ca3af;">(Optional)</span></label>
+                <input class="input" id="sale_imei" placeholder="15-digit IMEI" maxlength="20" style="width:100%; font-family:monospace; padding:7px 10px; font-size:13px;">
               </div>
-
-              <div style="grid-column: 1/-1;">
-                <label style="font-size: 13px; font-weight: 600; color: #374151; display: block; margin-bottom: 4px;">Notes</label>
-                <textarea class="input" id="sale_notes" placeholder="Any additional notes..." rows="2" style="width:100%; resize:vertical;"></textarea>
-              </div>
-
-              <!-- Device Photo Upload -->
-              <div style="grid-column: 1/-1; background:#f0f9ff; border:1.5px solid #bae6fd; border-radius:10px; padding:14px;">
-                <div style="font-size:13px; font-weight:700; color:#0369a1; margin-bottom:10px;">📷 Device & Owner Proof Photos</div>
-                <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
-                  <button type="button" onclick="document.getElementById('sale_photo_input').click()"
-                    style="background:#2563eb; color:#fff; border:none; border-radius:7px; padding:8px 16px; font-size:13px; font-weight:700; cursor:pointer;">
-                    📁 Upload Photo
-                  </button>
-                  <button type="button" onclick="app.openSaleCamera()"
-                    style="background:#7c3aed; color:#fff; border:none; border-radius:7px; padding:8px 16px; font-size:13px; font-weight:700; cursor:pointer;">
-                    📸 Take Photo
-                  </button>
-                </div>
-                <input type="file" id="sale_photo_input" accept="image/*" multiple style="display:none" onchange="app.onSalePhotoUpload(event)">
-                <div id="sale_photos_preview" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;"></div>
-              </div>
-
-              <!-- Signature Pad -->
-              <div style="grid-column: 1/-1; background:#fffbeb; border:1.5px solid #fde68a; border-radius:10px; padding:14px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                  <div style="font-size:13px; font-weight:700; color:#92400e;">✍️ Customer Signature</div>
-                  <button type="button" onclick="app.clearSaleSignature()"
-                    style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:4px 12px; font-size:12px; font-weight:700; cursor:pointer;">
-                    ✕ Clear
-                  </button>
-                </div>
-                <canvas id="sale_signature_canvas" width="500" height="120"
-                  style="width:100%; height:120px; border:2px solid #d1d5db; border-radius:8px; background:#fff; cursor:crosshair; touch-action:none;">
-                </canvas>
-                <div style="font-size:11px; color:#78350f; margin-top:4px;">Sign above with mouse or finger</div>
-              </div>
-
-              <!-- Live total preview -->
-              <div style="grid-column: 1/-1; background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; padding: 10px 16px; display: flex; gap: 24px; align-items: center;">
-                <span style="font-size: 13px; color: #374151;">Net Payable:</span>
-                <span id="bill_preview_total" style="font-size: 18px; font-weight: 700; color: #16a34a;">₹0</span>
+              <div>
+                <label style="font-size:11px; font-weight:600; color:#374151; display:block; margin-bottom:3px;">Notes</label>
+                <textarea class="input" id="sale_notes" placeholder="Any additional notes..." rows="1" style="width:100%; resize:vertical; padding:7px 10px; font-size:13px;"></textarea>
               </div>
             </div>
-            <div style="display: flex; gap: 12px; margin-top: 16px;">
-              <button class="btn btn-primary" onclick="app.saveSaleRecord()" style="padding: 10px 24px;">💾 Save Record</button>
-              <button class="btn btn-secondary" onclick="app.toggleSalesForm()" style="padding: 10px 24px;">Cancel</button>
+
+            <!-- Products Section -->
+            <div style="margin-bottom:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <label style="font-size:12px; font-weight:700; color:#374151;">Products *</label>
+                <button type="button" onclick="app.addSaleProductRow()"
+                  style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:4px 12px; font-size:12px; font-weight:700; cursor:pointer;">+ Add Row</button>
+              </div>
+              <!-- Barcode scan row -->
+              <div style="display:flex; gap:6px; align-items:center; margin-bottom:8px; background:#f0fdf4; border:1.5px solid #86efac; border-radius:8px; padding:6px 10px;">
+                <span style="font-size:11px; font-weight:700; color:#15803d; white-space:nowrap;">🔍 Scan:</span>
+                <input id="sale_barcode_scan" placeholder="Scan barcode or product name..." autocomplete="off"
+                  style="flex:1; padding:6px 10px; border:1px solid #86efac; border-radius:6px; font-size:12px; color:#111; background:#fff;"
+                  oninput="app.onSaleBarcodeInput(this.value)"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();app.addSaleItemByBarcode(this.value);}">
+                <button type="button" onclick="app.addSaleItemByBarcode(document.getElementById('sale_barcode_scan').value)"
+                  style="background:#15803d; color:#fff; border:none; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">+ Add</button>
+                <button type="button" onclick="app.openSaleBarcodeCamera()"
+                  style="background:#4f46e5; color:#fff; border:none; border-radius:6px; padding:6px 10px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">📷</button>
+              </div>
+              <!-- Column headers -->
+              <div style="display:grid; grid-template-columns:2fr 1.2fr 0.8fr 1fr 1fr 32px; gap:6px; margin-bottom:4px; padding:0 2px;">
+                <span style="font-size:11px; font-weight:700; color:#6b7280;">Product Name</span>
+                <span style="font-size:11px; font-weight:700; color:#6b7280;">Category</span>
+                <span style="font-size:11px; font-weight:700; color:#6b7280;">Qty</span>
+                <span style="font-size:11px; font-weight:700; color:#6b7280;">Amount (₹)</span>
+                <span style="font-size:11px; font-weight:700; color:#6b7280;">Discount (₹)</span>
+                <span></span>
+              </div>
+              <div id="sale_items_container"></div>
+            </div>
+
+            <!-- Photos + Total in one row -->
+            <div style="display:grid; grid-template-columns:1fr auto; gap:10px; align-items:start; margin-bottom:10px;">
+              <div style="background:#f0f9ff; border:1.5px solid #bae6fd; border-radius:8px; padding:10px;">
+                <div style="font-size:12px; font-weight:700; color:#0369a1; margin-bottom:6px;">📷 Device &amp; Proof Photos</div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+                  <button type="button" onclick="document.getElementById('sale_photo_input').click()"
+                    style="background:#2563eb; color:#fff; border:none; border-radius:7px; padding:6px 14px; font-size:12px; font-weight:700; cursor:pointer;">📁 Upload</button>
+                  <button type="button" onclick="app.openSaleCamera()"
+                    style="background:#7c3aed; color:#fff; border:none; border-radius:7px; padding:6px 14px; font-size:12px; font-weight:700; cursor:pointer;">📸 Camera</button>
+                </div>
+                <input type="file" id="sale_photo_input" accept="image/*" multiple style="display:none" onchange="app.onSalePhotoUpload(event)">
+                <div id="sale_photos_preview" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
+              </div>
+              <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:12px 20px; text-align:center; white-space:nowrap;">
+                <div style="font-size:12px; color:#374151; margin-bottom:4px;">Net Payable</div>
+                <span id="bill_preview_total" style="font-size:22px; font-weight:700; color:#16a34a;">₹0</span>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:10px;">
+              <button class="btn btn-primary" onclick="app.saveSaleRecord()" style="flex:1; padding:9px;">💾 Save Record</button>
+              <button class="btn btn-secondary" onclick="app.toggleSalesForm()" style="flex:1; padding:9px;">Cancel</button>
             </div>
           </div>
 
@@ -5329,8 +5302,6 @@ class OwnerPortalApp {
         this.addSaleProductRow();
       }
       this.updateBillPreview();
-      // Init signature pad
-      setTimeout(() => this._initSaleSignaturePad(), 100);
       // Reset photos
       this._salePhotos = [];
       const preview = document.getElementById('sale_photos_preview');
@@ -6021,12 +5992,7 @@ class OwnerPortalApp {
   <div class="divider"></div>
   ` : ''}
 
-  ${sale.signature ? `
-  <div style="margin: 6px 0;">
-    <div class="bold" style="font-size:11px; margin-bottom:4px;">CUSTOMER SIGNATURE</div>
-    <img src="${sale.signature}" style="width:100%; max-width:200px; height:55px; object-fit:contain; border:1px solid #ccc; border-radius:4px; background:#fff;">
-  </div>
-  <div class="divider"></div>
+  
   ` : ''}
 
   <div class="footer">
