@@ -65,6 +65,7 @@ class OwnerPortalApp {
     this.customCategories = JSON.parse(localStorage.getItem('manjula_custom_categories') || '[]');
     this.stockTotalValueUnlocked = false;
     this.spareTotalValueUnlocked = false;
+    this.trackingAmountUnlocked = false;
     this.newTrackingSpares = []; // spare parts used in current tracking entry
     this._fullProductSearch = '';
     this._fullProductHighlight = null;
@@ -1803,6 +1804,15 @@ class OwnerPortalApp {
               <!-- Export buttons -->
               <button onclick="app.exportTrackingPDF()" style="padding: 10px 16px; background:#1e293b; color:#fff; border:none; border-radius:8px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;">📄 PDF</button>
               <button onclick="app.exportTrackingXL()" style="padding: 10px 16px; background:#16a34a; color:#fff; border:none; border-radius:8px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;">📊 XL Sheet</button>
+              <!-- Amount Unlock -->
+              <div style="display:flex; align-items:center; gap:6px; background:rgba(0,0,0,0.3); border:1px solid #334155; border-radius:8px; padding:6px 10px;">
+                <span style="font-size:11px; color:${this.trackingAmountUnlocked ? '#10b981' : '#94a3b8'}; font-weight:700; white-space:nowrap;">${this.trackingAmountUnlocked ? '🔓' : '🔒'} Amounts</span>
+                <input type="password" id="trackingAmountPassword" placeholder="Password"
+                  value="${this.trackingAmountUnlocked ? 'admin123' : ''}"
+                  autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                  style="width:90px; padding:4px 8px; background:rgba(30,41,59,0.8); border:1px solid #475569; border-radius:5px; color:#fff; font-size:12px;"
+                  oninput="app.checkTrackingAmountPassword(this.value)">
+              </div>
             </div>
           </div>
 
@@ -2474,12 +2484,14 @@ class OwnerPortalApp {
         <!-- Amount -->
         ${tracking.amount ? `
         <div style="margin-bottom: 8px; display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-          <span style="font-weight: 700; color: #10b981; font-size: 14px;">₹${Number(tracking.amount).toLocaleString()}</span>
-          <span style="color: #94a3b8; font-size: 10px;">Full Price</span>
-          ${Number(tracking.advanceAmount) > 0 ? `
-            <span style="color:#f59e0b; font-size:11px; font-weight:700;">Adv: ₹${Number(tracking.advanceAmount).toLocaleString()}</span>
-            <span style="color:#f87171; font-size:11px; font-weight:700;">Bal: ₹${Number(tracking.balanceAmount || (tracking.amount - tracking.advanceAmount)).toLocaleString()}</span>
-          ` : ''}
+          ${this.trackingAmountUnlocked ? `
+            <span style="font-weight: 700; color: #10b981; font-size: 14px;">₹${Number(tracking.amount).toLocaleString()}</span>
+            <span style="color: #94a3b8; font-size: 10px;">Full Price</span>
+            ${Number(tracking.advanceAmount) > 0 ? `
+              <span style="color:#f59e0b; font-size:11px; font-weight:700;">Adv: ₹${Number(tracking.advanceAmount).toLocaleString()}</span>
+              <span style="color:#f87171; font-size:11px; font-weight:700;">Bal: ₹${Number(tracking.balanceAmount || (tracking.amount - tracking.advanceAmount)).toLocaleString()}</span>
+            ` : ''}
+          ` : `<span style="color:#94a3b8; font-family:monospace; font-size:14px; letter-spacing:2px;">₹ ••••</span><span style="color:#64748b; font-size:10px; margin-left:2px;">🔒 locked</span>`}
         </div>
         ` : ''}
         ${tracking.address ? `<div style="color:#94a3b8; font-size:10px; margin-bottom:6px;">📍 ${tracking.address}</div>` : ''}
@@ -3134,8 +3146,11 @@ class OwnerPortalApp {
           </div>
 
           <!-- Add Sale Form -->
-          <div id="salesForm" style="display:none; background:rgba(255,255,255,0.95); border:2px solid #dc2626; border-radius:12px; padding:14px 16px; margin-bottom:16px;">
-            <h3 style="font-size:15px; font-weight:700; margin-bottom:10px; color:#000;">New Sale Record</h3>
+          <div id="salesForm" style="display:none; background:linear-gradient(135deg, #fff5f5 0%, #fef2f2 40%, #fdf4ff 100%); border:2px solid #dc2626; border-radius:12px; padding:0 0 14px 0; margin-bottom:16px; box-shadow:0 4px 16px rgba(220,38,38,0.10);">
+            <div style="background:linear-gradient(90deg, #dc2626 0%, #be185d 100%); border-radius:10px 10px 0 0; padding:10px 16px; margin-bottom:12px;">
+              <h3 style="font-size:15px; font-weight:700; margin:0; color:#fff; letter-spacing:0.3px;">🧾 New Sale Record</h3>
+            </div>
+            <div style="padding:0 16px;">
 
             <!-- Row 1: Customer Name, Phone, Address, Date -->
             <div style="display:grid; grid-template-columns:1fr 1fr 1.5fr 1fr; gap:10px; margin-bottom:10px;">
@@ -3230,9 +3245,10 @@ class OwnerPortalApp {
               </div>
             </div>
 
-            <div style="display:flex; gap:10px;">
-              <button class="btn btn-primary" onclick="app.saveSaleRecord()" style="flex:1; padding:9px;">💾 Save Record</button>
-              <button class="btn btn-secondary" onclick="app.toggleSalesForm()" style="flex:1; padding:9px;">Cancel</button>
+            </div><!-- /padding wrapper -->
+            <div style="display:flex; gap:0; border-top:2px solid #dc2626; border-radius:0 0 10px 10px; overflow:hidden; margin-top:14px;">
+              <button class="btn btn-primary" onclick="app.saveSaleRecord()" style="flex:1; padding:11px; border-radius:0; background:linear-gradient(90deg,#dc2626,#b91c1c); border:none; font-size:14px; font-weight:700; letter-spacing:0.3px;">💾 Save Record</button>
+              <button class="btn btn-secondary" onclick="app.toggleSalesForm()" style="flex:1; padding:11px; border-radius:0; background:linear-gradient(90deg,#1e1e2e,#374151); border:none; color:#fff; font-size:14px; font-weight:700;">Cancel</button>
             </div>
           </div>
 
@@ -4225,6 +4241,22 @@ class OwnerPortalApp {
       }, 50);
     } else if (isSubmit && !isCorrect) {
       alert('❌ Invalid password');
+    }
+  }
+
+  checkTrackingAmountPassword(val) {
+    const isCorrect = (val === 'admin123');
+    if (isCorrect !== this.trackingAmountUnlocked) {
+      this.trackingAmountUnlocked = isCorrect;
+      this.renderPage('admin-tracking');
+      setTimeout(() => {
+        const input = document.getElementById('trackingAmountPassword');
+        if (input) {
+          input.focus();
+          input.value = val;
+          input.setSelectionRange(val.length, val.length);
+        }
+      }, 50);
     }
   }
 
@@ -5893,10 +5925,7 @@ class OwnerPortalApp {
   <title>Sales Receipt - ${sale.saleId}</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    @page {
-      size: 80mm auto;
-      margin: 3mm 2mm;
-    }
+    @page { size: 80mm auto; margin: 3mm 2mm; }
     html, body {
       font-family: Arial, 'Helvetica Neue', sans-serif;
       font-size: 13px;
@@ -5906,34 +5935,45 @@ class OwnerPortalApp {
       background: #fff;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
+      margin: 0 auto;
+    }
+    .receipt {
+      width: 76mm;
+      margin: 0 auto;
+      page-break-inside: avoid;
+      break-inside: avoid;
+      overflow: hidden;
     }
     .center { text-align: center; }
     .bold { font-weight: 900; }
-    .large { font-size: 15px; font-weight: 900; }
     .xlarge { font-size: 19px; font-weight: 900; letter-spacing: 0.5px; }
     .divider { border-top: 1.5px dashed #000; margin: 4px 0; }
     .divider-solid { border-top: 2.5px solid #000; margin: 4px 0; }
     .row { display: flex; justify-content: space-between; margin: 3px 0; font-size: 13px; }
     .label { color: #000; font-weight: 700; }
     .value { font-weight: 900; text-align: right; max-width: 55%; word-break: break-word; color: #000; }
-    .amount-row { display: flex; justify-content: space-between; font-size: 16px; font-weight: 900; margin: 4px 0; color: #000; letter-spacing: 0.5px; }
-    .footer { font-size: 11px; text-align: center; margin-top: 6px; color: #000; font-weight: 700; line-height: 1.7; }
+    .amount-row { display: flex; justify-content: space-between; font-size: 16px; font-weight: 900; margin: 3px 0; color: #000; letter-spacing: 0.5px; }
+    .footer { font-size: 11px; text-align: center; margin-top: 5px; color: #000; font-weight: 700; line-height: 1.7; }
     @media print {
       html, body { color: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       * { color: #000 !important; }
       button { display: none !important; }
+      .receipt { page-break-after: avoid; break-after: avoid; }
+      img { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
   </style>
 </head>
 <body>
+<div class="receipt">
 
   <!-- Shop Header -->
   <div class="center">
+    <img src="${window.location.origin}/public/assets/images/logo.png" alt="Manjula Mobile World" style="width:70px; height:70px; object-fit:contain; border-radius:50%; margin-bottom:4px; display:block; margin-left:auto; margin-right:auto;">
     <div class="xlarge bold">MANJULA MOBILE WORLD</div>
-    <div style="font-size:10px; margin-top:2px; font-weight:700;">The Final World of Mobile Solution</div>
+    <div style="font-size:10px; margin-top:2px; font-weight:700;">The Final Word of Mobile Solution</div>
     <div style="font-size:10px; font-weight:700;">Ramapuram, Tamil Nadu - 603201</div>
-    <div style="font-size:10px;">Ph: +91 82484 54841</div>
-    <div style="font-size:10px;">manjulamobiles125@gmail.com</div>
+    <div style="font-size:10px; font-weight:700;">Ph: +91 82484 54841</div>
+    <div style="font-size:10px; font-weight:700;">manjulamobiles125@gmail.com</div>
   </div>
 
   <div class="divider-solid"></div>
@@ -5992,8 +6032,19 @@ class OwnerPortalApp {
   <div class="divider"></div>
   ` : ''}
 
-  
-  ` : ''}
+  <!-- Terms & Conditions in Tamil -->
+  <div style="border:1.5px solid #000; border-radius:3px; padding:5px 6px; margin:4px 0; font-size:9px; line-height:1.7; font-weight:700; font-family: Arial, sans-serif; color:#000;">
+    <div style="text-align:center; font-size:10px; font-weight:900; margin-bottom:4px; letter-spacing:0.5px;">
+      ⚠ சேவை மற்றும் பயன்பாட்டு விதிமுறைகள் ⚠
+    </div>
+    <div style="margin-bottom:3px;"><span style="font-weight:900;">1.</span> விற்கப்பட்ட பொருட்கள் திரும்ப பெறப்படமாட்டாது. உத்தரவாத காலத்திற்குள் பழுது இருந்தால் மட்டுமே சர்வீஸ் செய்யப்படும்.</div>
+    <div style="margin-bottom:3px;"><span style="font-weight:900;">2.</span> உத்தரவாதம் உடல் சேதம், தண்ணீர் பாதிப்பு அல்லது மூன்றாம் தரப்பு சர்வீஸ் ஆகியவற்றை உள்ளடக்காது.</div>
+    <div style="margin-bottom:3px;"><span style="font-weight:900;">3.</span> பொருளை வாங்கும்போதே சரிபார்த்து பெற்றுக்கொள்ளவும். கடையிலிருந்து வெளியேறியபின் ஏற்படும் பழுதுகளுக்கு நிர்வாகம் பொறுப்பல்ல.</div>
+    <div style="margin-bottom:3px;"><span style="font-weight:900;">4.</span> ரசீது இல்லாமல் உத்தரவாத சேவை வழங்கப்படமாட்டாது. இந்த ரசீதை பாதுகாத்து வையுங்கள்.</div>
+    <div><span style="font-weight:900;">5.</span> கூடுதல் தகவலுக்கு: +91 82484 54841 அல்லது manjulamobiles125@gmail.com தொடர்பு கொள்ளவும்.</div>
+  </div>
+
+  <div class="divider"></div>
 
   <div class="footer">
     <div>Mon-Sun: 9:00 AM - 10:00 PM</div>
@@ -6245,6 +6296,7 @@ class OwnerPortalApp {
   <div class="bold" style="margin-bottom:3px;">CUSTOMER DETAILS</div>
   <div class="row"><span class="label">Name</span><span class="value">${t.customerName}</span></div>
   <div class="row"><span class="label">Phone</span><span class="value">${t.contact || '-'}</span></div>
+  ${t.address ? `<div class="row"><span class="label">Address</span><span class="value">${t.address}</span></div>` : ''}
   <div class="row"><span class="label">Device</span><span class="value">${t.productName || t.deviceModel || '-'}</span></div>
 
   <div class="divider"></div>
@@ -6265,10 +6317,6 @@ class OwnerPortalApp {
   <div class="divider"></div>
 
   <!-- Amount -->
-  ${t.address ? `
-  <div class="row"><span class="label">Address</span><span class="value">${t.address}</span></div>
-  <div class="divider"></div>
-  ` : ''}
   <div class="row"><span class="label">Full Price</span><span class="value">Rs.${(Number(t.amount) || 0).toLocaleString('en-IN')}</span></div>
   ${(Number(t.advanceAmount) > 0) ? `<div class="row"><span class="label">Advance Paid</span><span class="value">Rs.${Number(t.advanceAmount).toLocaleString('en-IN')}</span></div>` : ''}
   <div class="divider-solid"></div>
@@ -6323,48 +6371,59 @@ class OwnerPortalApp {
 
   exportProductsPDF() {
     const data = this.products;
-    const win = window.open('', '_blank', 'width=1000,height=700');
+    const win = window.open('', '_blank', 'width=1100,height=800');
     const rows = data.map((p, i) => {
       const stock = Number(p.stock) || 0;
       const stockColor = stock === 0 ? '#dc2626' : stock <= 3 ? '#d97706' : '#059669';
       const stockLabel = stock === 0 ? 'Out of Stock' : stock <= 3 ? `Low (${stock})` : stock;
+      const discount = p.originalPrice && p.price && p.originalPrice > p.price
+        ? Math.round(((p.originalPrice - p.price) / p.originalPrice) * 100) + '%'
+        : '-';
+      const imgCell = p.imageUrl
+        ? `<img src="${p.imageUrl}" style="width:40px;height:40px;object-fit:cover;border-radius:4px;border:1px solid #e5e7eb;" onerror="this.style.display='none'">`
+        : (p.image ? `<span style="font-size:28px;">${p.image}</span>` : '<span style="color:#9ca3af;">—</span>');
       return `<tr style="background:${i % 2 === 0 ? '#fff' : '#f9fafb'}">
-        <td>${i + 1}</td>
-        <td><strong>${p.name}</strong></td>
+        <td style="text-align:center;">${i + 1}</td>
+        <td style="text-align:center;">${imgCell}</td>
+        <td><strong>${p.name}</strong>${p.badge ? `<br><span style="background:#fef3c7;color:#b45309;font-size:10px;padding:1px 5px;border-radius:3px;font-weight:700;">${p.badge}</span>` : ''}</td>
         <td>${p.category || '-'}</td>
+        <td style="font-family:monospace;font-size:11px;">${p.barcode || p.id || '-'}</td>
         <td style="color:#059669;font-weight:700;">₹${(Number(p.price) || 0).toLocaleString('en-IN')}</td>
         <td style="color:#6b7280;text-decoration:line-through;">₹${(Number(p.originalPrice) || 0).toLocaleString('en-IN')}</td>
+        <td style="color:#f59e0b;font-weight:700;">${discount}</td>
         <td style="color:#d97706;font-weight:700;">${p.ownerPrice ? '₹' + Number(p.ownerPrice).toLocaleString('en-IN') : '-'}</td>
-        <td style="color:${stockColor};font-weight:700;">${stockLabel}</td>
-        <td><span style="background:${p.inStock ? '#dcfce7' : '#fee2e2'};color:${p.inStock ? '#166534' : '#dc2626'};padding:2px 8px;border-radius:4px;font-size:11px;">${p.inStock ? 'In Stock' : 'Out of Stock'}</span></td>
+        <td style="color:${stockColor};font-weight:700;text-align:center;">${stockLabel}</td>
+        <td style="font-size:11px;color:#374151;max-width:160px;word-break:break-word;">${p.description || '-'}</td>
       </tr>`;
     }).join('');
     const lowStockCount = data.filter(p => { const s = Number(p.stock) || 0; return s > 0 && s <= 3; }).length;
     const outOfStockCount = data.filter(p => (Number(p.stock) || 0) === 0).length;
+    const totalOwnerValue = data.reduce((s, p) => s + ((Number(p.ownerPrice) || 0) * (Number(p.stock) || 0)), 0);
     win.document.write(`
       <!DOCTYPE html><html><head><title>Products Report</title>
       <style>
         body{font-family:Arial,sans-serif;padding:20px;color:#111;}
         h2{color:#dc2626;margin-bottom:4px;}
-        table{width:100%;border-collapse:collapse;font-size:12px;margin-top:16px;}
-        th{background:#dc2626;color:#fff;padding:8px 10px;text-align:left;}
-        td{padding:7px 10px;border-bottom:1px solid #e5e7eb;}
-        .summary{display:flex;gap:20px;margin:12px 0;flex-wrap:wrap;}
+        table{width:100%;border-collapse:collapse;font-size:11px;margin-top:16px;}
+        th{background:#dc2626;color:#fff;padding:8px 10px;text-align:left;white-space:nowrap;}
+        td{padding:7px 10px;border-bottom:1px solid #e5e7eb;vertical-align:middle;}
+        .summary{display:flex;gap:16px;margin:12px 0;flex-wrap:wrap;}
         .badge{padding:6px 14px;border-radius:6px;font-size:13px;font-weight:700;}
-        @media print{button{display:none;}}
+        @media print{button{display:none;} body{padding:10px;} table{font-size:10px;}}
       </style></head><body>
-      <h2>MANJULA MOBILE WORLD — Products Report</h2>
+      <h2>MANJULA MOBILE WORLD — Products Report 🔒</h2>
       <p style="color:#6b7280;font-size:12px;">Generated: ${new Date().toLocaleString('en-IN')} | Total Products: ${data.length}</p>
       <div class="summary">
         <span class="badge" style="background:#dcfce7;color:#166534;">✅ Total: ${data.length}</span>
         <span class="badge" style="background:#fee2e2;color:#dc2626;">🔴 Out of Stock: ${outOfStockCount}</span>
         <span class="badge" style="background:#fef3c7;color:#d97706;">🟡 Low Stock: ${lowStockCount}</span>
+        <span class="badge" style="background:#fef9c3;color:#854d0e;">💰 Total Stock Value: ₹${totalOwnerValue.toLocaleString('en-IN')}</span>
       </div>
       <table>
         <thead><tr>
-          <th>#</th><th>Product Name</th><th>Category</th>
-          <th>Customer Price</th><th>MRP</th><th>Owner Price 🔒</th>
-          <th>Stock</th><th>Status</th>
+          <th>#</th><th>Image</th><th>Product Name</th><th>Category</th><th>Barcode/ID</th>
+          <th>Sale Price</th><th>MRP</th><th>Discount</th><th>Owner Price 🔒</th>
+          <th>Stock</th><th>Description</th>
         </tr></thead>
         <tbody>${rows}</tbody>
       </table>
@@ -10813,29 +10872,30 @@ class OwnerPortalApp {
     const seen = new Set();
     const rows = [];
 
-    const addRow = (name, barcode, source) => {
+    // sourceId = the collection-specific ID used by the delete API for that source
+    const addRow = (name, barcode, source, sourceId) => {
       const key = (barcode || '').trim().toLowerCase();
       const nameClean = (name || '').trim();
       if (!nameClean) return;
       const dedupKey = key || (nameClean.toLowerCase() + '::' + source);
       if (seen.has(dedupKey)) return;
       seen.add(dedupKey);
-      rows.push({ name: nameClean, barcode: (barcode || '').trim(), source });
+      rows.push({ name: nameClean, barcode: (barcode || '').trim(), source, sourceId: sourceId || '' });
     };
 
     // 1. Shop Products (manually added via this page)
-    (this.shopProducts || []).forEach(p => addRow(p.productName, p.barcode, 'Manual'));
+    (this.shopProducts || []).forEach(p => addRow(p.productName, p.barcode, 'Manual', p.shopProductId));
     // 2. Display Stock
-    (this.displayStock || []).forEach(d => addRow(d.displayName, d.barcode || d.displayId, 'Display'));
+    (this.displayStock || []).forEach(d => addRow(d.displayName, d.barcode || d.displayId, 'Display', d.stockItemId));
     // 3. Spare Parts
-    (this.sparePartsStock || []).forEach(s => addRow(s.partName, s.partId, 'Spare'));
+    (this.sparePartsStock || []).forEach(s => addRow(s.partName, s.partId, 'Spare', s.partItemId));
     // 4. Distributor Products
-    (this.distributorProducts || []).forEach(p => addRow(p.productName, p.barcode, 'Purchase'));
-    // 5. Purchase bill line items
+    (this.distributorProducts || []).forEach(p => addRow(p.productName, p.barcode, 'Purchase', p.distributorProductId));
+    // 5. Purchase bill line items (bills are immutable history — no delete from here)
     (this.purchaseBills || []).forEach(bill => {
       (bill.items || []).forEach(item => {
         if ((item.category || '') === 'Display') return;
-        addRow(item.productName, item.barcode, 'Bill');
+        addRow(item.productName, item.barcode, 'Bill', '');
       });
     });
 
@@ -10928,23 +10988,31 @@ class OwnerPortalApp {
                     <th style="padding:12px 16px; text-align:left;">Product Name</th>
                     <th style="padding:12px 16px; text-align:left; width:160px;">Barcode</th>
                     <th style="padding:12px 16px; text-align:left; width:90px;">Source</th>
+                    <th style="padding:12px 16px; text-align:center; width:70px;">Delete</th>
                   </tr>
                 </thead>
                 <tbody>
                   ${filtered.length === 0 ? `
-                    <tr><td colspan="4" style="padding:40px; text-align:center; color:#64748b;">
+                    <tr><td colspan="5" style="padding:40px; text-align:center; color:#64748b;">
                       ${search ? `No products matching "<strong style="color:#f8fafc;">${this.escapeHtml(search)}</strong>"` : 'No products found.'}
                     </td></tr>
                   ` : filtered.map((r, i) => {
       const isHighlighted = highlight && r.barcode && r.barcode === highlight.barcode;
       const rowBg = isHighlighted ? 'rgba(16,185,129,0.1)' : (i % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)');
       const srcColor = r.source === 'Manual' ? '#f59e0b' : r.source === 'Display' ? '#a78bfa' : r.source === 'Spare' ? '#34d399' : '#38bdf8';
+      const canDelete = r.source !== 'Bill' && r.sourceId;
+      const deleteBtn = canDelete
+        ? `<button type="button" onclick="app.deleteFullProductRow('${this.escapeHtml(r.source)}','${this.escapeHtml(r.sourceId)}','${this.escapeHtml(r.name)}')"
+             title="Delete this product"
+             style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:5px 10px; font-size:12px; font-weight:700; cursor:pointer; line-height:1;">🗑️</button>`
+        : `<span title="Bill line items cannot be deleted individually" style="color:#475569; font-size:11px;">—</span>`;
       return `
                       <tr style="background:${rowBg}; border-bottom:1px solid #1e293b;" id="fp-row-${i}">
                         <td style="padding:10px 16px; color:#64748b;">${i + 1}</td>
                         <td style="padding:10px 16px; font-weight:600; color:#f8fafc;">${this.escapeHtml(r.name)}</td>
                         <td style="padding:10px 16px; font-family:monospace; color:#4ade80; font-weight:700;">${this.escapeHtml(r.barcode || '—')}</td>
                         <td style="padding:10px 16px;"><span style="background:rgba(255,255,255,0.06); color:${srcColor}; font-size:11px; font-weight:700; padding:2px 7px; border-radius:4px;">${r.source}</span></td>
+                        <td style="padding:10px 16px; text-align:center;">${deleteBtn}</td>
                       </tr>`;
     }).join('')}
                 </tbody>
@@ -11026,6 +11094,43 @@ class OwnerPortalApp {
     }
   }
 
+  async deleteFullProductRow(source, sourceId, name) {
+    if (!confirm(`🗑️ Delete "${name}" from ${source}?\n\nThis will permanently remove it from the database.`)) return;
+
+    const apiMap = {
+      'Manual':   `${this.API_URL}/shop-products/${encodeURIComponent(sourceId)}`,
+      'Display':  `${this.API_URL}/display-stock/${encodeURIComponent(sourceId)}`,
+      'Spare':    `${this.API_URL}/spare-parts/${encodeURIComponent(sourceId)}`,
+      'Purchase': `${this.API_URL}/distributor-products/${encodeURIComponent(sourceId)}`
+    };
+
+    const url = apiMap[source];
+    if (!url) { alert('⚠️ Cannot delete this type of entry from here.'); return; }
+
+    try {
+      const res = await fetch(url, { method: 'DELETE' });
+      if (res.ok) {
+        if (source === 'Manual')   this.shopProducts        = (this.shopProducts        || []).filter(p => p.shopProductId        !== sourceId);
+        if (source === 'Display')  this.displayStock        = (this.displayStock         || []).filter(d => d.stockItemId          !== sourceId);
+        if (source === 'Spare')    this.sparePartsStock     = (this.sparePartsStock      || []).filter(s => s.partItemId           !== sourceId);
+        if (source === 'Purchase') this.distributorProducts = (this.distributorProducts  || []).filter(p => p.distributorProductId !== sourceId);
+        this.renderPage('admin-full-products');
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert('❌ Failed to delete: ' + (data.error || 'Server error'));
+      }
+    } catch (e) {
+      alert('❌ Network error: ' + e.message);
+    }
+  }
+
+  async deleteShopProduct(barcode) {
+    // Legacy wrapper — find Manual entry by barcode and delegate
+    const item = (this.shopProducts || []).find(p => (p.barcode || '').trim() === (barcode || '').trim());
+    if (!item) { alert('⚠️ Entry not found.'); return; }
+    await this.deleteFullProductRow('Manual', item.shopProductId, item.productName);
+  }
+
   // Owner Products Page — all products from all purchase bills
   renderOwnerProductsPage() {
     // Collect every line item from every purchase bill — EXCLUDE Display items (they go to Display Stock)
@@ -11091,6 +11196,7 @@ class OwnerPortalApp {
               <p style="color: #64748b; font-size: 14px; margin-top: 4px;">All <strong>non-Display</strong> products from purchase transactions — ${allItems.length} total entries</p>
             </div>
             <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+              <button onclick="app.exportOwnerProductsPDF()" style="padding: 10px 18px; background: #dc2626; color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap;">📄 Export PDF</button>
               <span style="background: #dbeafe; color: #1e40af; padding: 8px 16px; border-radius: 8px; font-weight: 700; font-size: 14px;">
                 ${filtered.length} items shown
               </span>
@@ -11218,6 +11324,97 @@ class OwnerPortalApp {
         </div>
       </div>
     `;
+  }
+
+  exportOwnerProductsPDF() {
+    // Build the same data as renderOwnerProductsPage
+    const allItems = [];
+    (this.purchaseBills || []).forEach(bill => {
+      (bill.items || []).forEach(item => {
+        if ((item.category || 'Other') === 'Display') return;
+        const qty = Number(item.quantity) || 0;
+        const cPrice = Number(item.customerPrice) || 0;
+        const oPrice = Number(item.ownerPrice) || 0;
+        allItems.push({
+          billNumber: bill.billNumber,
+          distributorName: bill.distributorName || '-',
+          purchaseDate: bill.purchaseDate || '-',
+          productName: item.productName || '-',
+          barcode: (item.barcode || '').trim() || '-',
+          category: item.category || 'Other',
+          quantity: qty,
+          distributorPrice: item.distributorPrice != null ? '₹' + Number(item.distributorPrice).toLocaleString('en-IN') : '-',
+          ownerPrice: oPrice,
+          customerPrice: cPrice,
+          itemTotal: qty * cPrice
+        });
+      });
+    });
+
+    const grandTotal = allItems.reduce((s, i) => s + i.itemTotal, 0);
+    const totalQty = allItems.reduce((s, i) => s + i.quantity, 0);
+    const totalOwnerValue = allItems.reduce((s, i) => s + (i.ownerPrice * i.quantity), 0);
+
+    const win = window.open('', '_blank', 'width=1200,height=800');
+    const rows = allItems.map((item, i) => `
+      <tr style="background:${i % 2 === 0 ? '#fff' : '#f9fafb'}">
+        <td style="text-align:center;">${i + 1}</td>
+        <td><strong>${item.productName}</strong></td>
+        <td style="font-family:monospace;font-size:11px;color:#2563eb;">${item.barcode}</td>
+        <td><span style="background:${item.category === 'Display' ? '#ede9fe' : '#f1f5f9'};color:${item.category === 'Display' ? '#5b21b6' : '#475569'};padding:2px 7px;border-radius:4px;font-size:11px;font-weight:700;">${item.category}</span></td>
+        <td style="text-align:center;font-weight:700;">${item.quantity}</td>
+        <td style="color:#6b7280;">${item.distributorPrice}</td>
+        <td style="color:#d97706;font-weight:700;">${item.ownerPrice ? '₹' + item.ownerPrice.toLocaleString('en-IN') : '-'}</td>
+        <td style="color:#059669;font-weight:700;">₹${item.customerPrice.toLocaleString('en-IN')}</td>
+        <td style="color:#0f172a;font-weight:800;">₹${item.itemTotal.toLocaleString('en-IN')}</td>
+        <td style="color:#334155;">${item.distributorName}</td>
+        <td style="font-family:monospace;font-size:11px;color:#2563eb;">${item.billNumber}</td>
+        <td style="color:#64748b;font-size:12px;">${item.purchaseDate}</td>
+      </tr>`).join('');
+
+    win.document.write(`<!DOCTYPE html><html><head><title>Owner Products Report</title>
+    <style>
+      body{font-family:Arial,sans-serif;padding:20px;color:#111;}
+      h2{color:#dc2626;margin-bottom:4px;}
+      table{width:100%;border-collapse:collapse;font-size:11px;margin-top:16px;}
+      th{background:#0f172a;color:#fff;padding:9px 10px;text-align:left;white-space:nowrap;}
+      td{padding:7px 10px;border-bottom:1px solid #e5e7eb;vertical-align:middle;}
+      tfoot td{background:#0f172a;color:#fff;font-weight:800;padding:10px;}
+      .summary{display:flex;gap:16px;margin:12px 0;flex-wrap:wrap;}
+      .badge{padding:7px 16px;border-radius:6px;font-size:13px;font-weight:700;}
+      @media print{button{display:none;}body{padding:8px;}table{font-size:10px;}}
+    </style></head><body>
+    <h2>📋 MANJULA MOBILE WORLD — Owner Products Report</h2>
+    <p style="color:#6b7280;font-size:12px;">Generated: ${new Date().toLocaleString('en-IN')} &nbsp;|&nbsp; Total Items: ${allItems.length} &nbsp;|&nbsp; Total Qty: ${totalQty}</p>
+    <div class="summary">
+      <span class="badge" style="background:#dbeafe;color:#1e40af;">📦 Total Entries: ${allItems.length}</span>
+      <span class="badge" style="background:#dcfce7;color:#166534;">🔢 Total Qty: ${totalQty}</span>
+      <span class="badge" style="background:#fef3c7;color:#b45309;">💰 Owner Cost Value: ₹${totalOwnerValue.toLocaleString('en-IN')}</span>
+      <span class="badge" style="background:#f0fdf4;color:#065f46;">💵 Customer Total Value: ₹${grandTotal.toLocaleString('en-IN')}</span>
+    </div>
+    <table>
+      <thead><tr>
+        <th>#</th><th>Product Name</th><th>Barcode</th><th>Category</th>
+        <th>Qty</th><th>Dist. Price</th><th>Owner Price</th>
+        <th>Cust. Price</th><th>Item Total</th>
+        <th>Distributor</th><th>Bill #</th><th>Date</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot>
+        <tr>
+          <td colspan="4">GRAND TOTAL (${allItems.length} items)</td>
+          <td>${totalQty}</td>
+          <td></td>
+          <td>₹${totalOwnerValue.toLocaleString('en-IN')}</td>
+          <td></td>
+          <td>₹${grandTotal.toLocaleString('en-IN')}</td>
+          <td colspan="3"></td>
+        </tr>
+      </tfoot>
+    </table>
+    <br><button onclick="window.print()" style="padding:10px 24px;background:#dc2626;color:#fff;border:none;border-radius:6px;font-size:14px;cursor:pointer;">🖨️ Print / Save as PDF</button>
+    </body></html>`);
+    win.document.close();
   }
 
   // 4. Distributor Products Inventory Page (Completely Separate Inventory)
