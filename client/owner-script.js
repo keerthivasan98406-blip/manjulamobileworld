@@ -2277,21 +2277,26 @@ class OwnerPortalApp {
         <!-- Payment Details — compact row -->
         <div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.3); border-radius:8px; padding:10px 12px; margin-bottom:10px;">
           <div style="font-size:12px; font-weight:700; color:#10b981; margin-bottom:8px;">💰 Payment Details</div>
-          <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr 1fr; gap:10px;">
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr 1fr 1fr; gap:10px;">
             <div class="form-field">
               <label class="form-label" style="font-size:11px; margin-bottom:3px;">Full Price (₹)</label>
               <input type="number" class="input" placeholder="0" id="newTrackingAmount" min="0" step="1" style="padding:7px 10px; font-size:13px;"
-                oninput="var f=Number(this.value)||0,a=Number(document.getElementById('newTrackingAdvance').value)||0,p=Number(document.getElementById('newTrackingPaid').value)||0,t=a+p;document.getElementById('newTrackingTotalReceived').value=t;document.getElementById('newTrackingBalance').value=Math.max(0,f-t);">
+                oninput="var f=Number(this.value)||0,d=Number(document.getElementById('newTrackingDiscount').value)||0,a=Number(document.getElementById('newTrackingAdvance').value)||0,p=Number(document.getElementById('newTrackingPaid').value)||0,t=a+p;document.getElementById('newTrackingTotalReceived').value=t;document.getElementById('newTrackingBalance').value=Math.max(0,f-d-t);">
+            </div>
+            <div class="form-field">
+              <label class="form-label" style="font-size:11px; margin-bottom:3px;">Discount (₹)</label>
+              <input type="number" class="input" placeholder="0" id="newTrackingDiscount" min="0" step="1" style="padding:7px 10px; font-size:13px; background:rgba(251,191,36,0.08); color:#fbbf24;"
+                oninput="var f=Number(document.getElementById('newTrackingAmount').value)||0,d=Number(this.value)||0,a=Number(document.getElementById('newTrackingAdvance').value)||0,p=Number(document.getElementById('newTrackingPaid').value)||0,t=a+p;document.getElementById('newTrackingTotalReceived').value=t;document.getElementById('newTrackingBalance').value=Math.max(0,f-d-t);">
             </div>
             <div class="form-field">
               <label class="form-label" style="font-size:11px; margin-bottom:3px;">Advance (₹)</label>
               <input type="number" class="input" placeholder="0" id="newTrackingAdvance" min="0" step="1" style="padding:7px 10px; font-size:13px;"
-                oninput="var f=Number(document.getElementById('newTrackingAmount').value)||0,a=Number(this.value)||0,p=Number(document.getElementById('newTrackingPaid').value)||0,t=a+p;document.getElementById('newTrackingTotalReceived').value=t;document.getElementById('newTrackingBalance').value=Math.max(0,f-t);">
+                oninput="var f=Number(document.getElementById('newTrackingAmount').value)||0,d=Number(document.getElementById('newTrackingDiscount').value)||0,a=Number(this.value)||0,p=Number(document.getElementById('newTrackingPaid').value)||0,t=a+p;document.getElementById('newTrackingTotalReceived').value=t;document.getElementById('newTrackingBalance').value=Math.max(0,f-d-t);">
             </div>
             <div class="form-field">
               <label class="form-label" style="font-size:11px; margin-bottom:3px;">Paid (₹)</label>
               <input type="number" class="input" placeholder="0" id="newTrackingPaid" min="0" step="1" style="padding:7px 10px; font-size:13px;"
-                oninput="var f=Number(document.getElementById('newTrackingAmount').value)||0,a=Number(document.getElementById('newTrackingAdvance').value)||0,p=Number(this.value)||0,t=a+p;document.getElementById('newTrackingTotalReceived').value=t;document.getElementById('newTrackingBalance').value=Math.max(0,f-t);">
+                oninput="var f=Number(document.getElementById('newTrackingAmount').value)||0,d=Number(document.getElementById('newTrackingDiscount').value)||0,a=Number(document.getElementById('newTrackingAdvance').value)||0,p=Number(this.value)||0,t=a+p;document.getElementById('newTrackingTotalReceived').value=t;document.getElementById('newTrackingBalance').value=Math.max(0,f-d-t);">
             </div>
             <div class="form-field">
               <label class="form-label" style="font-size:11px; margin-bottom:3px;">Total Received (₹)</label>
@@ -2549,9 +2554,13 @@ class OwnerPortalApp {
           ${this.trackingAmountUnlocked ? `
             <span style="font-weight: 700; color: #10b981; font-size: 14px;">₹${Number(tracking.amount).toLocaleString()}</span>
             <span style="color: #94a3b8; font-size: 10px;">Full Price</span>
+            ${Number(tracking.discount) > 0 ? `
+              <span style="color:#fbbf24; font-size:11px; font-weight:700;">Disc: ₹${Number(tracking.discount).toLocaleString()}</span>
+              <span style="color:#34d399; font-size:12px; font-weight:700;">Net: ₹${(Number(tracking.amount) - Number(tracking.discount)).toLocaleString()}</span>
+            ` : ''}
             ${Number(tracking.advanceAmount) > 0 ? `
               <span style="color:#f59e0b; font-size:11px; font-weight:700;">Adv: ₹${Number(tracking.advanceAmount).toLocaleString()}</span>
-              <span style="color:#f87171; font-size:11px; font-weight:700;">Bal: ₹${Number(tracking.balanceAmount || (tracking.amount - tracking.advanceAmount)).toLocaleString()}</span>
+              <span style="color:#f87171; font-size:11px; font-weight:700;">Bal: ₹${Number(tracking.balanceAmount || (tracking.amount - tracking.discount - tracking.advanceAmount)).toLocaleString()}</span>
             ` : ''}
           ` : `<span style="color:#94a3b8; font-family:monospace; font-size:14px; letter-spacing:2px;">₹ ••••</span><span style="color:#64748b; font-size:10px; margin-left:2px;">🔒 locked</span>`}
         </div>
@@ -7152,6 +7161,7 @@ class OwnerPortalApp {
     const status = document.getElementById("newTrackingStatus")?.value;
     const days = document.getElementById("newTrackingDays")?.value;
     const amount = document.getElementById("newTrackingAmount")?.value?.trim();
+    const discount = document.getElementById("newTrackingDiscount")?.value?.trim();
     const advance = document.getElementById("newTrackingAdvance")?.value?.trim();
     const paidAmount = document.getElementById("newTrackingPaid")?.value?.trim();
     const totalReceived = document.getElementById("newTrackingTotalReceived")?.value?.trim();
@@ -7194,10 +7204,11 @@ class OwnerPortalApp {
         issue: issue,
         estimatedDays: Number.parseInt(days) || 0,
         amount: Number.parseInt(amount) || 0,
+        discount: Number.parseInt(discount) || 0,
         advanceAmount: Number.parseInt(advance) || 0,
         paidAmount: Number.parseInt(paidAmount) || 0,
         totalReceived: Number.parseInt(totalReceived) || 0,
-        balanceAmount: Number.parseInt(balance) || Number.parseInt(amount) || 0,
+        balanceAmount: Number.parseInt(balance) || Math.max(0, (Number.parseInt(amount) || 0) - (Number.parseInt(discount) || 0)) || 0,
         imsi: null,
         imei: imei || null,
         createdAt: currentDate,
@@ -7269,6 +7280,7 @@ class OwnerPortalApp {
       document.getElementById("newTrackingIssue").value = "";
       document.getElementById("newTrackingDays").value = "0";
       document.getElementById("newTrackingAmount").value = "";
+      if (document.getElementById("newTrackingDiscount")) document.getElementById("newTrackingDiscount").value = "";
       if (document.getElementById("newTrackingAdvance")) document.getElementById("newTrackingAdvance").value = "";
       if (document.getElementById("newTrackingPaid")) document.getElementById("newTrackingPaid").value = "";
       if (document.getElementById("newTrackingTotalReceived")) document.getElementById("newTrackingTotalReceived").value = "";
@@ -7493,7 +7505,7 @@ class OwnerPortalApp {
     const returnOnlyStatuses = ['Return'];
     const hiddenWhenReturn = ['In Progress', 'Parts Ordered', 'Quality Check', 'Ready for Pickup', 'Completed', 'Delivered'];
 
-    const hasPaidFull = (Number(tracking.amount || 0) - Number(tracking.advanceAmount || 0) - Number(tracking.paidAmount || 0)) <= 0;
+    const hasPaidFull = (Number(tracking.amount || 0) - Number(tracking.discount || 0) - Number(tracking.advanceAmount || 0) - Number(tracking.paidAmount || 0)) <= 0;
 
     const modalHTML = `
       <div class="status-modal" id="statusModal">
@@ -7551,7 +7563,7 @@ class OwnerPortalApp {
 
     const qrId = selectEl.dataset.qrId;
     const tracking = this.trackingData.find(t => t.qrId === qrId);
-    const hasPaidFull = tracking ? ((Number(tracking.amount || 0) - Number(tracking.advanceAmount || 0) - Number(tracking.paidAmount || 0)) <= 0) : true;
+    const hasPaidFull = tracking ? ((Number(tracking.amount || 0) - Number(tracking.discount || 0) - Number(tracking.advanceAmount || 0) - Number(tracking.paidAmount || 0)) <= 0) : true;
 
     Array.from(selectEl.options).forEach(opt => {
       if (hiddenWhenReturn.includes(opt.value)) {

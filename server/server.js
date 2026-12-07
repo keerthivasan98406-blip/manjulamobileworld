@@ -135,6 +135,7 @@ const trackingSchema = new mongoose.Schema({
   issue: String,
   estimatedDays: Number,
   amount: { type: Number, default: 0 },
+  discount: { type: Number, default: 0 },
   advanceAmount: { type: Number, default: 0 },
   paidAmount:    { type: Number, default: 0 },
   totalReceived: { type: Number, default: 0 },
@@ -298,6 +299,8 @@ const distributorPurchaseSchema = new mongoose.Schema({
     barcode: String,
     category: { type: String, default: 'Other' },
     quantity: Number,
+    inputQty: Number,
+    emptyQty: Number,
     distributorPrice: mongoose.Schema.Types.Mixed,
     ownerPrice: Number,
     customerPrice: Number,
@@ -1905,6 +1908,8 @@ app.post('/api/distributors/:id/purchases', async (req, res) => {
       const pName = item.productName.trim();
       const pBarcode = (item.barcode || '').trim();
       const qty = parseInt(item.quantity) || 0;
+      const inputQty = item.inputQty !== undefined && item.inputQty !== null && item.inputQty !== '' ? (parseInt(item.inputQty) || 0) : qty;
+      const emptyQty = item.emptyQty !== undefined && item.emptyQty !== null && item.emptyQty !== '' ? Number(item.emptyQty) : null;
       const dPrice = parseDistributorPriceValue(item.distributorPrice);
       const oPrice = parseFloat(item.ownerPrice) || 0;
       const cPrice = parseFloat(item.customerPrice) || 0;
@@ -1944,6 +1949,8 @@ app.post('/api/distributors/:id/purchases', async (req, res) => {
         barcode: pBarcode,
         category: (item.category || 'Other').trim(),
         quantity: qty,
+        inputQty: inputQty,
+        emptyQty: emptyQty,
         distributorPrice: dPrice,
         ownerPrice: oPrice,
         customerPrice: cPrice,
@@ -2086,6 +2093,8 @@ app.put('/api/purchase-bills/:billNumber', async (req, res) => {
       const pName = item.productName.trim();
       const pBarcode = (item.barcode || '').trim();
       const qty = parseInt(item.quantity) || 0;
+      const inputQty = item.inputQty !== undefined && item.inputQty !== null && item.inputQty !== '' ? (parseInt(item.inputQty) || 0) : qty;
+      const emptyQty = item.emptyQty !== undefined && item.emptyQty !== null && item.emptyQty !== '' ? Number(item.emptyQty) : null;
       const dPrice = parseDistributorPriceValue(item.distributorPrice);
       const oPrice = parseFloat(item.ownerPrice) || 0;
       const cPrice = parseFloat(item.customerPrice) || 0;
@@ -2126,6 +2135,8 @@ app.put('/api/purchase-bills/:billNumber', async (req, res) => {
         productName: pName,
         barcode: pBarcode,
         quantity: qty,
+        inputQty: inputQty,
+        emptyQty: emptyQty,
         distributorPrice: dPrice,
         ownerPrice: oPrice,
         customerPrice: cPrice,
