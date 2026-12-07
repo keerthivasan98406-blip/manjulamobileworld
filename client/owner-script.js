@@ -11036,6 +11036,7 @@ deletePurchaseRow(idx) {
   this._syncPurchaseInputsFromDOM();
 
   if (this.purchaseDraftRows.length <= 1) {
+    this.purchaseDraftRows = [];
     this.purchaseDraftRows = [this._createEmptyPurchaseRow()];
   } else {
     this.purchaseDraftRows.splice(idx, 1);
@@ -11599,6 +11600,8 @@ renderOwnerProductsPage() {
     (bill.items || []).forEach(item => {
       if ((item.category || 'Other') === 'Display') return; // Display items → Display Stock, not here
       const qty = Number(item.quantity) || 0;
+      const emptyQty = Number(item.emptyQty) || 0;
+      const tally = qty > 0 && emptyQty > 0 ? qty * emptyQty : qty;
       const cPrice = Number(item.customerPrice) || 0;
       const bc = (item.barcode || '').trim();
       allItems.push({
@@ -11612,10 +11615,12 @@ renderOwnerProductsPage() {
         barcode: bc,
         category: item.category || 'Other',
         quantity: qty,
+        emptyQty: emptyQty,
+        tally: tally,
         distributorPrice: item.distributorPrice ?? '',
         ownerPrice: Number(item.ownerPrice) || 0,
         customerPrice: cPrice,
-        itemTotal: qty * cPrice
+        itemTotal: tally * cPrice
       });
     });
   });
@@ -11643,6 +11648,7 @@ renderOwnerProductsPage() {
   const uniqueDistributors = [...new Set(allItems.map(i => i.distributorName).filter(Boolean))];
   const grandTotal = filtered.reduce((s, i) => s + i.itemTotal, 0);
   const totalQty = filtered.reduce((s, i) => s + i.quantity, 0);
+  const totalTally = filtered.reduce((s, i) => s + i.tally, 0);
 
   return `
       <div style="min-height: 100vh; background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); color: #0f172a; padding-top: 96px; padding-bottom: 80px;">
@@ -11694,6 +11700,10 @@ renderOwnerProductsPage() {
               <div style="font-size: 28px; font-weight: 800; color: #15803d;">${totalQty}</div>
               <div style="color: #166534; font-size: 13px; font-weight: 600;">Total Qty</div>
             </div>
+            <div style="background: linear-gradient(135deg, #ecfeff, #cffafe); border: 1px solid #a5f3fc; border-radius: 12px; padding: 18px; text-align: center;">
+              <div style="font-size: 28px; font-weight: 800; color: #0e7490;">${totalTally}</div>
+              <div style="color: #155e75; font-size: 13px; font-weight: 600;">Total Tally</div>
+            </div>
             <div style="background: linear-gradient(135deg, #faf5ff, #f3e8ff); border: 1px solid #e9d5ff; border-radius: 12px; padding: 18px; text-align: center;">
               <div style="font-size: 28px; font-weight: 800; color: #6b21a8;">${allItems.filter(i => i.category === 'Display').length}</div>
               <div style="color: #581c87; font-size: 13px; font-weight: 600;">Display Items</div>
@@ -11718,7 +11728,9 @@ renderOwnerProductsPage() {
                     <th style="padding: 14px 16px; min-width: 200px;">Product Name</th>
                     <th style="padding: 14px 16px; width: 110px;">Barcode</th>
                     <th style="padding: 14px 16px; width: 80px; text-align: center;">Category</th>
-                    <th style="padding: 14px 16px; width: 70px; text-align: center;">Qty</th>
+                    <th style="padding: 14px 16px; width: 60px; text-align: center;">Qty</th>
+                    <th style="padding: 14px 16px; width: 60px; text-align: center;">Empty</th>
+                    <th style="padding: 14px 16px; width: 65px; text-align: center; color: #0e7490;">Tally</th>
                     <th style="padding: 14px 16px; width: 110px; text-align: right;">Dist. Price</th>
                     <th style="padding: 14px 16px; width: 110px; text-align: right;">Owner Price</th>
                     <th style="padding: 14px 16px; width: 110px; text-align: right;">Cust. Price</th>
@@ -11732,7 +11744,7 @@ renderOwnerProductsPage() {
                 <tbody>
                   ${filtered.length === 0 ? `
                     <tr>
-                      <td colspan="13" style="padding: 60px; text-align: center; color: #64748b;">
+                      <td colspan="15" style="padding: 60px; text-align: center; color: #64748b;">
                         <div style="font-size: 40px; margin-bottom: 12px;">📦</div>
                         <div style="font-size: 16px; font-weight: 600;">${allItems.length === 0 ? 'No purchase transactions yet. Add a purchase to see products here.' : 'No products match the current filters.'}</div>
                       </td>
@@ -11751,6 +11763,8 @@ renderOwnerProductsPage() {
                         </span>
                       </td>
                       <td style="padding: 12px 16px; text-align: center; font-weight: 700; color: #0f172a;">${item.quantity}</td>
+                      <td style="padding: 12px 16px; text-align: center; color: #38bdf8; font-weight: 700;">${item.emptyQty > 0 ? item.emptyQty : '<span style="color:#94a3b8;">—</span>'}</td>
+                      <td style="padding: 12px 16px; text-align: center; font-weight: 800; color: #0e7490;">${item.tally !== item.quantity ? item.tally : '<span style="color:#94a3b8;">' + item.quantity + '</span>'}</td>
                       <td style="padding: 12px 16px; text-align: right; color: #475569;">${this.formatDistributorPrice(item.distributorPrice)}</td>
                       <td style="padding: 12px 16px; text-align: right; color: #d97706; font-weight: 600;">₹${item.ownerPrice.toLocaleString('en-IN')}</td>
                       <td style="padding: 12px 16px; text-align: right; color: #059669; font-weight: 700;">₹${item.customerPrice.toLocaleString('en-IN')}</td>
@@ -11772,6 +11786,8 @@ renderOwnerProductsPage() {
                   <tr style="background: #0f172a; color: #ffffff; font-weight: 800;">
                     <td colspan="4" style="padding: 14px 16px;">TOTAL (${filtered.length} items)</td>
                     <td style="padding: 14px 16px; text-align: center;">${totalQty}</td>
+                    <td style="padding: 14px 16px; text-align: center; color: #38bdf8;">—</td>
+                    <td style="padding: 14px 16px; text-align: center; color: #67e8f9;">${totalTally}</td>
                     <td colspan="3" style="padding: 14px 16px;"></td>
                     <td style="padding: 14px 16px; text-align: right; color: #34d399; font-size: 15px;">₹${grandTotal.toLocaleString('en-IN')}</td>
                     <td colspan="4" style="padding: 14px 16px;"></td>
