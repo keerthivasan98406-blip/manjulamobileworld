@@ -2094,6 +2094,30 @@ class OwnerPortalApp {
 
     const sortedKeys = Object.keys(groups).sort((a, b) => b.localeCompare(a));
 
+    // Apply date range filter — keep only records whose date falls within [from, to]
+    const fromMs = this._trackingMonthlyFrom ? new Date(this._trackingMonthlyFrom).getTime() : null;
+    const toMs   = this._trackingMonthlyTo   ? new Date(this._trackingMonthlyTo).getTime() + 86399999 : null;
+
+    const parseRecDate = str => {
+      if (!str) return null;
+      const p = str.split('/');
+      if (p.length === 3) return new Date(`${p[2]}-${p[1]}-${p[0]}`).getTime();
+      return new Date(str).getTime();
+    };
+
+    const filteredGroups = {};
+    sortedKeys.forEach(key => {
+      const recs = groups[key].filter(r => {
+        const ms = parseRecDate(r.date);
+        if (ms === null) return true;
+        if (fromMs !== null && ms < fromMs) return false;
+        if (toMs   !== null && ms > toMs)   return false;
+        return true;
+      });
+      if (recs.length > 0) filteredGroups[key] = recs;
+    });
+    const filteredKeys = sortedKeys.filter(k => filteredGroups[k]);
+
     const monthLabel = key => {
       if (key === 'Unknown') return 'Unknown Date';
       const [y, m] = key.split('-');
@@ -2104,15 +2128,34 @@ class OwnerPortalApp {
       <div style="min-height:100vh; background-color:#f13e74fb; padding-top:96px; padding-bottom:80px;">
         <div class="container">
           <button class="back-button" data-page="admin-tracking" style="margin-bottom:20px;">&#8592; Tracking</button>
-          <div style="margin-bottom:28px;">
-            <h1 style="font-size:32px; font-weight:700; margin-bottom:4px;">📆 Monthly Tracking Income</h1>
-            <p style="color:#94a3b8;">Repair income grouped by month — actual payment dates</p>
-          </div>
-
-          ${sortedKeys.length === 0 ? `
-            <div style="text-align:center; padding:60px; color:#fff; font-size:16px;">No tracking records found</div>
-          ` : sortedKeys.map(monthKey => {
-      const recs = groups[monthKey];
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px; margin-bottom:28px;">
+            <div>
+              <h1 style="font-size:32px; font-weight:700; margin-bottom:4px;">📆 Monthly Tracking Income</h1>
+              <p style="color:#94a3b8;">Repair income grouped by month — actual payment dates</p>
+            </div>
+            <!-- Date range filter + Print -->
+            <div style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); border-radius:12px; padding:14px 18px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <label style="color:#e2e8f0; font-size:12px; font-weight:700; white-space:nowrap;">📅 From:</label>
+                <input type="date" id="trackingMonthlyFrom" value="${this.escapeHtml(this._trackingMonthlyFrom || '')}"
+                  oninput="app._trackingMonthlyFrom = this.value; app.renderPage('admin-tracking-monthly')"
+                  style="padding:7px 10px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:7px; font-size:13px;">
+                <label style="color:#e2e8f0; font-size:12px; font-weight:700; white-space:nowrap;">To:</label>
+                <input type="date" id="trackingMonthlyTo" value="${this.escapeHtml(this._trackingMonthlyTo || '')}"
+                  oninput="app._trackingMonthlyTo = this.value; app.renderPage('admin-tracking-monthly')"
+                  style="padding:7px 10px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:7px; font-size:13px;">
+                <button type="button" onclick="app._trackingMonthlyFrom=''; app._trackingMonthlyTo=''; app.renderPage('admin-tracking-monthly')"
+                  style="padding:7px 12px; background:#475569; color:#fff; border:none; border-radius:7px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">✕ Clear</button>
+              </div>
+              <button type="button" onclick="app.printTrackingMonthlyPDF(app._trackingMonthlyFrom||'', app._trackingMonthlyTo||'')"
+                style="padding:9px 18px; background:linear-gradient(135deg,#dc2626,#b91c1c); color:#fff; border:none; border-radius:8px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; box-shadow:0 2px 8px rgba(220,38,38,0.4);">
+                🖨️ Print PDF
+              </button>
+            </div>
+          </div>          ${filteredKeys.length === 0 ? `
+            <div style="text-align:center; padding:60px; color:#fff; font-size:16px;">${sortedKeys.length === 0 ? 'No tracking records found' : 'No records match the selected date range'}</div>
+          ` : filteredKeys.map(monthKey => {
+      const recs = filteredGroups[monthKey];
       const total = recs.reduce((s, t) => s + t.amount, 0);
       return `
               <div style="background:rgba(255,255,255,0.95); border-radius:12px; margin-bottom:20px; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,0.1);">
@@ -2160,6 +2203,130 @@ class OwnerPortalApp {
         </div>
       </div>
     `;
+  }
+
+  printTrackingMonthlyPDF(fromDate, toDate) {
+    // Rebuild filtered groups exactly as renderTrackingMonthlyIncome does
+    const groups = {};
+    this.trackingData.forEach(t => {
+      const isOldRecord = t.advanceAmount === undefined && t.paidAmount === undefined;
+      const addEntry = (date, amount, type) => {
+        if (!date) return;
+        const p = date.split('/');
+        const key = p.length === 3 ? `${p[2]}-${p[1]}` : 'Unknown';
+        if (!groups[key]) groups[key] = [];
+        groups[key].push({ date, qrId: t.qrId, customerName: t.customerName || '', productName: t.productName || t.deviceModel || '-', status: t.status || '', amount, type });
+      };
+      if (isOldRecord) {
+        addEntry(t.createdAt, Number(t.amount) || 0, 'Full');
+      } else {
+        const adv = Number(t.advanceAmount) || 0;
+        if (adv > 0) addEntry(t.createdAt, adv, 'Advance');
+        const paid = Number(t.paidAmount) || 0;
+        if (paid > 0) addEntry(t.balancePaidDate || t.createdAt, paid, 'Balance');
+      }
+    });
+
+    const sortedKeys = Object.keys(groups).sort((a, b) => b.localeCompare(a));
+
+    // Date range filter
+    const fromMs = fromDate ? new Date(fromDate).getTime() : null;
+    const toMs   = toDate   ? new Date(toDate).getTime() + 86399999 : null;
+    const parseD = str => {
+      if (!str) return null;
+      const p = str.split('/');
+      return p.length === 3 ? new Date(`${p[2]}-${p[1]}-${p[0]}`).getTime() : new Date(str).getTime();
+    };
+
+    const filteredGroups = {};
+    sortedKeys.forEach(key => {
+      const recs = groups[key].filter(r => {
+        const ms = parseD(r.date);
+        if (ms === null) return true;
+        if (fromMs !== null && ms < fromMs) return false;
+        if (toMs   !== null && ms > toMs)   return false;
+        return true;
+      });
+      if (recs.length > 0) filteredGroups[key] = recs;
+    });
+    const filteredKeys = sortedKeys.filter(k => filteredGroups[k]);
+
+    if (filteredKeys.length === 0) { alert('No records found for the selected date range.'); return; }
+
+    const monthLabel = key => {
+      if (key === 'Unknown') return 'Unknown Date';
+      const [y, m] = key.split('-');
+      return new Date(y, m - 1, 1).toLocaleString('en-IN', { month: 'long', year: 'numeric' });
+    };
+
+    const grandTotal = filteredKeys.reduce((s, k) => s + filteredGroups[k].reduce((ss, r) => ss + r.amount, 0), 0);
+    const dateLabel = fromDate || toDate
+      ? `${fromDate ? 'From ' + fromDate : ''} ${toDate ? 'To ' + toDate : ''}`.trim()
+      : 'All Dates';
+
+    const tableRows = filteredKeys.map(key => {
+      const recs = filteredGroups[key];
+      const monthTotal = recs.reduce((s, r) => s + r.amount, 0);
+      const rows = recs.map((r, i) => `
+        <tr style="background:${i%2===0?'#fff':'#f9fafb'}; border-bottom:1px solid #e5e7eb;">
+          <td style="padding:7px 10px; color:#374151; font-size:12px;">${r.date}</td>
+          <td style="padding:7px 10px; color:#1d4ed8; font-weight:600;">${r.qrId}</td>
+          <td style="padding:7px 10px; color:#111827;">${r.customerName}</td>
+          <td style="padding:7px 10px; color:#374151;">${r.productName}</td>
+          <td style="padding:7px 10px; color:#374151;">${r.status}</td>
+          <td style="padding:7px 10px; text-align:center;">
+            <span style="background:${r.type==='Advance'?'#fef3c7':r.type==='Balance'?'#d1fae5':'#dbeafe'}; color:${r.type==='Advance'?'#b45309':r.type==='Balance'?'#047857':'#1e40af'}; padding:2px 7px; border-radius:4px; font-size:10px; font-weight:700;">${r.type}</span>
+          </td>
+          <td style="padding:7px 10px; text-align:right; color:#1d4ed8; font-weight:700;">₹${r.amount.toLocaleString('en-IN')}</td>
+        </tr>
+      `).join('');
+      return `
+        <div style="margin-bottom:24px; break-inside:avoid;">
+          <div style="background:#1e3a8a; color:#fff; padding:10px 14px; border-radius:8px 8px 0 0; display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-weight:700; font-size:14px;">📆 ${monthLabel(key)}</span>
+            <span style="font-weight:800; font-size:15px;">₹${monthTotal.toLocaleString('en-IN')} (${recs.length} payment${recs.length!==1?'s':''})</span>
+          </div>
+          <table style="width:100%; border-collapse:collapse; font-size:12px; border:1px solid #e5e7eb;">
+            <thead><tr style="background:#eff6ff;">
+              <th style="padding:8px 10px; text-align:left; color:#374151;">Date</th>
+              <th style="padding:8px 10px; text-align:left; color:#374151;">QR ID</th>
+              <th style="padding:8px 10px; text-align:left; color:#374151;">Customer</th>
+              <th style="padding:8px 10px; text-align:left; color:#374151;">Device</th>
+              <th style="padding:8px 10px; text-align:left; color:#374151;">Status</th>
+              <th style="padding:8px 10px; text-align:center; color:#374151;">Type</th>
+              <th style="padding:8px 10px; text-align:right; color:#374151;">Amount</th>
+            </tr></thead>
+            <tbody>${rows}
+            <tr style="background:#eff6ff; border-top:2px solid #3b82f6; font-weight:800;">
+              <td colspan="6" style="padding:8px 10px; color:#1e3a8a;">Monthly Total</td>
+              <td style="padding:8px 10px; text-align:right; color:#1e3a8a; font-size:13px;">₹${monthTotal.toLocaleString('en-IN')}</td>
+            </tr></tbody>
+          </table>
+        </div>
+      `;
+    }).join('');
+
+    const win = window.open('', '_blank', 'width=1000,height=800');
+    if (!win) { alert('Pop-up blocked. Please allow pop-ups and try again.'); return; }
+    win.document.write(`
+      <!DOCTYPE html><html><head><title>Tracking Monthly Report — Manjula Mobile World</title>
+      <style>
+        body { font-family: Arial, sans-serif; padding: 24px; color: #111827; }
+        @media print { .no-print { display: none; } body { padding: 10px; } }
+        h2 { margin-bottom: 2px; } p { margin: 2px 0; color: #6b7280; font-size: 13px; }
+      </style></head><body>
+      <div class="no-print" style="margin-bottom:16px; display:flex; gap:12px;">
+        <button onclick="window.print()" style="padding:10px 24px; background:#dc2626; color:#fff; border:none; border-radius:8px; font-size:14px; font-weight:700; cursor:pointer;">🖨️ Print / Save PDF</button>
+        <button onclick="window.close()" style="padding:10px 20px; background:#475569; color:#fff; border:none; border-radius:8px; font-size:14px; cursor:pointer;">✕ Close</button>
+      </div>
+      <h2>📆 Tracking Monthly Income Report</h2>
+      <p>Manjula Mobile World — ${dateLabel}</p>
+      <p style="font-weight:700; color:#1d4ed8; font-size:14px; margin-top:4px;">Grand Total: ₹${grandTotal.toLocaleString('en-IN')}</p>
+      <hr style="margin:12px 0; border-color:#e5e7eb;">
+      ${tableRows}
+      </body></html>
+    `);
+    win.document.close();
   }
 
   renderTrackingForm() {
@@ -11073,17 +11240,17 @@ renderAddDistributorPurchasePage() {
                         <span>#</span>
                         <button type="button" tabindex="-1" onclick="app.setAllRowsDisplay()"
                           title="Mark all rows as Display"
-                          style="background:linear-gradient(135deg,#7c3aed,#5b21b6); color:#fff; border:none; border-radius:5px; padding:2px 6px; font-size:10px; font-weight:700; cursor:pointer; white-space:nowrap;">
-                          🖥️ All
+                          style="background:${this.allRowsDisplayMode ? 'linear-gradient(135deg,#9333ea,#6b21a8)' : 'linear-gradient(135deg,#7c3aed,#5b21b6)'}; color:#fff; border:${this.allRowsDisplayMode ? '2px solid #e9d5ff' : 'none'}; border-radius:5px; padding:2px 6px; font-size:10px; font-weight:700; cursor:pointer; white-space:nowrap;">
+                          ${this.allRowsDisplayMode ? '✅' : '🖥️'} All Disp
                         </button>
                         <button type="button" tabindex="-1" onclick="app.setAllRowsSpare()"
-                          title="Mark all rows as Spare Parts"
-                          style="background:linear-gradient(135deg,#0ea5e9,#0369a1); color:#fff; border:none; border-radius:5px; padding:2px 6px; font-size:10px; font-weight:700; cursor:pointer; white-space:nowrap; margin-top:2px;">
-                          🔩 All
+                          title="Mark all rows as Spare Parts (green tick)"
+                          style="background:${this.allRowsSpareMode ? 'linear-gradient(135deg,#16a34a,#15803d)' : 'linear-gradient(135deg,#22c55e,#16a34a)'}; color:#fff; border:${this.allRowsSpareMode ? '2px solid #bbf7d0' : 'none'}; border-radius:5px; padding:2px 6px; font-size:10px; font-weight:700; cursor:pointer; white-space:nowrap; margin-top:2px;">
+                          ${this.allRowsSpareMode ? '✅' : '🔩'} All Spare
                         </button>
                       </div>
                     </th>
-                    <th style="padding: 14px 10px; width: 65px; text-align: center;" title="Tick ✅ = Display category">🖥️ Disp</th>
+                    <th style="padding: 14px 8px; width: 92px; text-align: center;" title="Purple ✅ = Display | Green ✅ = Spare Parts">Disp / Spare</th>
                     <th style="padding: 14px 10px; min-width: 125px;">Barcode</th>
                     <th style="padding: 14px 10px; min-width: 190px;">Product Name *</th>
                     <th style="padding: 14px 10px; min-width: 110px;">Category</th>
@@ -11140,8 +11307,16 @@ _syncPurchaseInputsFromDOM() {
 
 _getPurchaseRowBackground(category) {
   if (category === 'Display') return 'rgba(124,58,237,0.08)';
-  if (category === 'Spare Parts') return 'rgba(14,165,233,0.08)';
+  if (category === 'Spare Parts') return 'rgba(22,163,74,0.10)';
   return 'transparent';
+}
+
+_calcTallyDisplay(qty, emptyQty, fallbackStock = null) {
+  const q = Number(qty) || 0;
+  const e = Number(emptyQty) || 0;
+  if (q > 0 && e > 0) return Math.round(q * e);
+  if (fallbackStock !== null && fallbackStock !== undefined) return Number(fallbackStock) || 0;
+  return q;
 }
 
 _createEmptyPurchaseRow() {
@@ -11190,11 +11365,11 @@ _buildPurchaseRowCellsHTML(row, idx) {
   const printTscFn = isSpare
     ? `app.printSparePartTSCLabel('${safeBar}', '${safeName}')`
     : `app.printDisplayStockTSCLabelDirect('${safeBar}', '${safeName}', '${safeCPrice}')`;
-  const borderColor = isDisplay ? '#7c3aed' : (isSpare ? '#0284c7' : '#475569');
+  const borderColor = isDisplay ? '#7c3aed' : (isSpare ? '#16a34a' : '#475569');
   const categoryBadge = isDisplay
     ? `<div style="background:rgba(124,58,237,0.15); color:#a78bfa; border:1px solid #7c3aed; border-radius:6px; padding:8px 8px; font-size:13px; font-weight:700; text-align:center;">🖥️ Display</div>`
     : (isSpare
-      ? `<div style="background:rgba(14,165,233,0.15); color:#38bdf8; border:1px solid #0284c7; border-radius:6px; padding:8px 8px; font-size:13px; font-weight:700; text-align:center;">🔩 Spare Parts</div>`
+      ? `<div style="background:rgba(22,163,74,0.18); color:#4ade80; border:1px solid #16a34a; border-radius:6px; padding:8px 8px; font-size:13px; font-weight:700; text-align:center;">✅ Spare Parts</div>`
       : `<div style="font-size:13px; font-weight:600; color:#94a3b8; padding:8px 8px; background:#0f172a; border:1px solid #475569; border-radius:6px; text-align:center;">Accessories</div>`);
   return `
         <td style="padding: 6px 8px; text-align: center; color: #64748b; font-weight: 600;">
@@ -11207,12 +11382,19 @@ _buildPurchaseRowCellsHTML(row, idx) {
             </button>
           </div>
         </td>
-        <td style="padding: 8px 8px; text-align: center;">
-          <button type="button" tabindex="-1" onclick="app.togglePurchaseRowDisplay(${idx})"
-            title="${isDisplay ? 'Display (click to unset)' : 'Click to toggle Display category'}"
-            style="width:36px; height:36px; border-radius:8px; border:2px solid ${isDisplay ? '#7c3aed' : '#475569'}; background:${isDisplay ? 'linear-gradient(135deg,#7c3aed,#5b21b6)' : '#0f172a'}; color:#fff; font-size:18px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; transition:all 0.2s;">
-            ${isDisplay ? '✅' : '⬜'}
-          </button>
+        <td style="padding: 8px 6px; text-align: center;">
+          <div style="display:flex; gap:5px; justify-content:center; align-items:center;">
+            <button type="button" tabindex="-1" onclick="app.togglePurchaseRowDisplayOnly(${idx})"
+              title="${isDisplay ? 'Display selected (click for Accessories)' : 'Tick for Display'}"
+              style="width:34px; height:34px; border-radius:8px; border:2px solid ${isDisplay ? '#7c3aed' : '#475569'}; background:${isDisplay ? 'linear-gradient(135deg,#7c3aed,#5b21b6)' : '#0f172a'}; color:#fff; font-size:15px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; transition:all 0.2s;">
+              ${isDisplay ? '✅' : '🖥️'}
+            </button>
+            <button type="button" tabindex="-1" onclick="app.togglePurchaseRowSpareOnly(${idx})"
+              title="${isSpare ? 'Spare Parts selected (click for Accessories)' : 'Tick for Spare Parts (SPR)'}"
+              style="width:34px; height:34px; border-radius:8px; border:2px solid ${isSpare ? '#16a34a' : '#475569'}; background:${isSpare ? 'linear-gradient(135deg,#16a34a,#15803d)' : '#0f172a'}; color:#fff; font-size:15px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; transition:all 0.2s;">
+              ${isSpare ? '✅' : '🔩'}
+            </button>
+          </div>
         </td>
         <td style="padding: 8px 8px;">
           <input type="text" class="pur-row-input" data-index="${idx}" data-field="barcode" value="${this.escapeHtml(row.barcode || '')}" placeholder="Auto-generated"
@@ -11694,6 +11876,8 @@ deletePurchaseRow(idx) {
               displayId: displayId,
               barcode: barcode,
               stock: item.quantity,
+              inputQty: item.inputQty || item.quantity,
+              emptyQty: item.emptyQty ?? null,
               ownerPrice: item.ownerPrice || null,
               customerPrice: item.customerPrice || null,
               price: item.customerPrice || item.ownerPrice || null,
@@ -11761,6 +11945,8 @@ deletePurchaseRow(idx) {
                 partName: item.productName,
                 partId: candidateId,
                 stock: item.quantity,
+                inputQty: item.inputQty || item.quantity,
+                emptyQty: item.emptyQty ?? null,
                 ownerPrice: item.ownerPrice || null,
                 customerPrice: item.customerPrice || null,
                 history: [{
@@ -11811,66 +11997,65 @@ deletePurchaseRow(idx) {
   }
 }
 
-  // Toggle Display category tick in purchase form row
-  async togglePurchaseRowDisplay(idx) {
-  // Sync DOM inputs first in case this row was dynamically appended
-  const tbody = document.getElementById('distributorPurchaseTableBody');
-  if (tbody) {
-    tbody.querySelectorAll('.pur-row-input').forEach(input => {
-      const i = parseInt(input.dataset.index);
-      const field = input.dataset.field;
-      if (!isNaN(i) && field) {
-        if (!this.purchaseDraftRows[i]) {
-          this.purchaseDraftRows[i] = { id: Date.now() + i, category: 'Accessories', name: '', barcode: '', qty: '', emptyQty: '', dPrice: '', oPrice: '', cPrice: '', itemTotal: 0 };
-        }
-        this.purchaseDraftRows[i][field] = input.value;
-      }
-    });
-  }
-  if (!this.purchaseDraftRows[idx]) return;
-  const current = this.purchaseDraftRows[idx].category || 'Accessories';
-  const isNowDisplay = (current !== 'Display');
-  this.purchaseDraftRows[idx].category = isNowDisplay ? 'Display' : 'Other';
+  async _setPurchaseRowCategory(idx, targetCategory) {
+    this._syncPurchaseInputsFromDOM();
+    if (!this.purchaseDraftRows[idx]) return;
 
-  if (isNowDisplay) {
-    try {
-      // Fetch the authoritative next M-barcode directly from the server
-      const res = await fetch(`${this.API_URL}/display-stock/next-barcode`);
-      if (res.ok) {
-        const data = await res.json();
-        let maxNum = data.maxNum || 0;
-
-        // Also account for Display rows already ticked in THIS same form
-        this.purchaseDraftRows.forEach((row, i) => {
-          if (i !== idx && row.category === 'Display' && row.barcode) {
-            const m = row.barcode.match(/^M(\d+)$/i);
-            if (m) {
-              const n = parseInt(m[1], 10);
-              if (!isNaN(n) && n > maxNum) maxNum = n;
+    if (targetCategory === 'Spare Parts') {
+      this.purchaseDraftRows[idx].category = 'Spare Parts';
+      const others = this.purchaseDraftRows.filter((_, i) => i !== idx);
+      this.purchaseDraftRows[idx].barcode = this._generateNextSpareBarcode(others);
+    } else if (targetCategory === 'Display') {
+      try {
+        const res = await fetch(`${this.API_URL}/display-stock/next-barcode`);
+        if (res.ok) {
+          const data = await res.json();
+          let maxNum = data.maxNum || 0;
+          this.purchaseDraftRows.forEach((row, i) => {
+            if (i !== idx && row.category === 'Display' && row.barcode) {
+              const m = row.barcode.match(/^MMW(\d+)$/i) || row.barcode.match(/^M(\d+)$/i);
+              if (m) {
+                const n = parseInt(m[1], 10);
+                if (!isNaN(n) && n > maxNum) maxNum = n;
+              }
             }
-          }
-        });
-
-        this.purchaseDraftRows[idx].barcode = 'MMW' + String(maxNum + 1).padStart(3, '0');
-        console.log(`✅ Display barcode assigned: ${this.purchaseDraftRows[idx].barcode} (DB max was MMW${String(data.maxNum).padStart(3, '0')})`);
-      } else {
-        // Fallback: use in-memory scan if endpoint fails
+          });
+          this.purchaseDraftRows[idx].category = 'Display';
+          this.purchaseDraftRows[idx].barcode = 'MMW' + String(maxNum + 1).padStart(3, '0');
+        } else {
+          this.purchaseDraftRows[idx].category = 'Display';
+          this.purchaseDraftRows[idx].barcode = this._generateNextDisplayBarcode();
+        }
+      } catch (e) {
+        this.purchaseDraftRows[idx].category = 'Display';
         this.purchaseDraftRows[idx].barcode = this._generateNextDisplayBarcode();
       }
-    } catch (e) {
-      console.warn('Could not fetch next barcode from server:', e);
-      this.purchaseDraftRows[idx].barcode = this._generateNextDisplayBarcode();
+    } else {
+      const dist = (this.distributors || []).find(d => String(d.distributorId) === String(this.selectedDistributorId));
+      this.purchaseDraftRows[idx].category = 'Accessories';
+      this.purchaseDraftRows[idx].barcode = this.getNextBarcodeForDistributor(dist ? dist.name : 'PUR');
     }
-  } else {
-    // Switching back to Accessories — reset barcode to distributor-prefix format
-    const dist = (this.distributors || []).find(d => String(d.distributorId) === String(this.selectedDistributorId));
-    this.purchaseDraftRows[idx].category = 'Accessories';
-    this.purchaseDraftRows[idx].barcode = this.getNextBarcodeForDistributor(dist ? dist.name : 'PUR');
+
+    this.savePurchaseDraftToStorage();
+    this.renderPage('admin-add-distributor-purchase');
   }
 
-  this.savePurchaseDraftToStorage();
-  this.renderPage('admin-add-distributor-purchase');
-}
+  async togglePurchaseRowDisplayOnly(idx) {
+    if (!this.purchaseDraftRows[idx]) return;
+    const nextCat = this.purchaseDraftRows[idx].category === 'Display' ? 'Accessories' : 'Display';
+    return this._setPurchaseRowCategory(idx, nextCat);
+  }
+
+  async togglePurchaseRowSpareOnly(idx) {
+    if (!this.purchaseDraftRows[idx]) return;
+    const nextCat = this.purchaseDraftRows[idx].category === 'Spare Parts' ? 'Accessories' : 'Spare Parts';
+    return this._setPurchaseRowCategory(idx, nextCat);
+  }
+
+  // Toggle Display category tick in purchase form row
+  async togglePurchaseRowDisplay(idx) {
+    return this.togglePurchaseRowDisplayOnly(idx);
+  }
 
 // ── Full Product of the Shop page ────────────────────────────────────────
 renderFullProductPage() {
@@ -12496,6 +12681,8 @@ renderDistributorProductsPage() {
                     <th style="padding: 16px 20px;">Barcode</th>
                     <th style="padding: 16px 20px;">Distributor</th>
                     <th style="padding: 16px 20px; text-align: center;">Live Stock</th>
+                    <th style="padding: 16px 20px; width: 80px; text-align: center; color: #38bdf8;">Empty</th>
+                    <th style="padding: 16px 20px; width: 85px; text-align: center; color: #67e8f9;" title="Qty × Empty">Tally</th>
                     <th style="padding: 16px 20px; text-align: right;">Distributor Price</th>
                     <th style="padding: 16px 20px; text-align: right;">Owner Price</th>
                     <th style="padding: 16px 20px; text-align: right;">Customer Price</th>
@@ -12505,11 +12692,13 @@ renderDistributorProductsPage() {
                 <tbody>
                   ${filtered.length === 0 ? `
                     <tr>
-                      <td colspan="8" style="padding: 40px; text-align: center; color: #94a3b8;">
+                      <td colspan="10" style="padding: 40px; text-align: center; color: #94a3b8;">
                         No distributor products found in inventory. Add a distributor purchase to populate stock.
                       </td>
                     </tr>
-                  ` : filtered.map(p => `
+                  ` : filtered.map(p => {
+                    const invTally = this._calcTallyDisplay(p.lastInputQty, p.lastEmptyQty, p.currentStock);
+                    return `
                     <tr style="border-bottom: 1px solid #334155; transition: background 0.2s;" onmouseover="this.style.background='#334155'" onmouseout="this.style.background='transparent'">
                       <td style="padding: 16px 20px; font-weight: 600; color: #ffffff; font-size: 15px;">📦 ${this.escapeHtml(p.productName)}</td>
                       <td style="padding: 16px 20px; font-family: monospace; color: #38bdf8; font-size: 14px;">${p.barcode ? this.escapeHtml(p.barcode) : '<span style="color:#64748b;">N/A</span>'}</td>
@@ -12518,6 +12707,13 @@ renderDistributorProductsPage() {
                         <span style="background: ${p.currentStock > 0 ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)'}; color: ${p.currentStock > 0 ? '#34d399' : '#f87171'}; border: 1px solid ${p.currentStock > 0 ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}; padding: 4px 14px; border-radius: 9999px; font-weight: 700;">
                           ${p.currentStock} Units
                         </span>
+                        ${p.lastInputQty > 0 && p.lastEmptyQty > 0 ? `<div style="font-size:11px; color:#94a3b8; margin-top:4px;">Qty: ${p.lastInputQty}</div>` : ''}
+                      </td>
+                      <td style="padding: 16px 20px; text-align: center; color: #38bdf8; font-weight: 700;">
+                        ${p.lastEmptyQty !== null && p.lastEmptyQty !== undefined && Number(p.lastEmptyQty) > 0 ? p.lastEmptyQty : '<span style="color:#475569;">—</span>'}
+                      </td>
+                      <td style="padding: 16px 20px; text-align: center; font-weight: 800; color: #67e8f9;">
+                        <span style="display:inline-block; min-width:36px; padding:4px 8px; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.3); border-radius:6px;">${invTally}</span>
                       </td>
                       <td style="padding: 16px 20px; text-align: right; color: #cbd5e1; font-weight: 600;">${this.formatDistributorPrice(p.distributorPrice)}</td>
                       <td style="padding: 16px 20px; text-align: right; color: #f59e0b; font-weight: 600;">₹${(p.ownerPrice || 0).toLocaleString('en-IN')}</td>
@@ -12529,7 +12725,7 @@ renderDistributorProductsPage() {
                         </button>
                       </td>
                     </tr>
-                  `).join('')}
+                  `}).join('')}
                 </tbody>
               </table>
             </div>
@@ -12623,6 +12819,8 @@ renderPurchaseBillsPage() {
                     <th style="padding: 16px 20px;">Purchase Date</th>
                     <th style="padding: 16px 20px; text-align: center;">Products Count</th>
                     <th style="padding: 16px 20px; text-align: center;">Total Qty</th>
+                    <th style="padding: 16px 20px; text-align: center; color: #0284c7;">Empty</th>
+                    <th style="padding: 16px 20px; text-align: center; color: #0e7490;">Total Tally</th>
                     <th style="padding: 16px 20px; text-align: right;">Total Amount</th>
                     <th style="padding: 16px 20px; text-align: center; min-width: 220px;">Actions</th>
                   </tr>
@@ -12630,18 +12828,23 @@ renderPurchaseBillsPage() {
                 <tbody>
                   ${filtered.length === 0 ? `
                     <tr>
-                      <td colspan="8" style="padding: 40px; text-align: center; color: #64748b;">
+                      <td colspan="10" style="padding: 40px; text-align: center; color: #64748b;">
                         No purchase bills generated yet.
                       </td>
                     </tr>
-                  ` : filtered.map(b => `
+                  ` : filtered.map(b => {
+                    const emptyTotal = (b.items || []).reduce((s, it) => s + (Number(it.emptyQty) || 0), 0);
+                    const rawQtyTotal = (b.items || []).reduce((s, it) => s + (Number(it.inputQty) > 0 ? Number(it.inputQty) : Number(it.quantity) || 0), 0);
+                    return `
                     <tr style="border-bottom: 1px solid #e2e8f0; transition: background 0.2s;" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='transparent'">
                       <td style="padding: 16px 20px; font-weight: 700; font-family: monospace; color: #2563eb; font-size: 15px;">🧾 ${b.billNumber}</td>
                       <td style="padding: 16px 20px; font-weight: 700; color: #0f172a;">🏢 ${this.escapeHtml(b.distributorName || '')}</td>
                       <td style="padding: 16px 20px; font-family: monospace; color: #475569;">📞 ${this.escapeHtml(b.distributorMobile || '')}</td>
                       <td style="padding: 16px 20px; color: #334155;">${b.purchaseDate}</td>
                       <td style="padding: 16px 20px; text-align: center; font-weight: 700; color: #d97706;">${b.totalProducts} Items</td>
-                      <td style="padding: 16px 20px; text-align: center; font-weight: 700; color: #059669;">${b.totalQuantity} Units</td>
+                      <td style="padding: 16px 20px; text-align: center; font-weight: 700; color: #059669;">${rawQtyTotal} Units</td>
+                      <td style="padding: 16px 20px; text-align: center; font-weight: 700; color: #0284c7;">${emptyTotal > 0 ? emptyTotal : '<span style="color:#94a3b8;">—</span>'}</td>
+                      <td style="padding: 16px 20px; text-align: center; font-weight: 800; color: #0e7490;">${b.totalQuantity}</td>
                       <td style="padding: 16px 20px; text-align: right; font-weight: 800; color: #059669; font-size: 16px;">₹${this.getBillCustomerTotal(b).toLocaleString('en-IN')}</td>
                       <td style="padding: 16px 20px; text-align: center;">
                         <div style="display: flex; gap: 6px; justify-content: center;">
@@ -12660,7 +12863,7 @@ renderPurchaseBillsPage() {
                         </div>
                       </td>
                     </tr>
-                  `).join('')}
+                  `}).join('')}
                 </tbody>
               </table>
             </div>
@@ -12746,6 +12949,8 @@ renderViewBillPage() {
                   <th style="padding: 10px 12px;">Product Name</th>
                   <th style="padding: 10px 12px;">Barcode</th>
                   <th style="padding: 10px 12px; text-align: center;">Qty</th>
+                  <th style="padding: 10px 12px; text-align: center;">Empty</th>
+                  <th style="padding: 10px 12px; text-align: center;">Tally</th>
                   <th style="padding: 10px 12px; text-align: right;">Dist. Price</th>
                   <th style="padding: 10px 12px; text-align: right;">Owner Price</th>
                   <th style="padding: 10px 12px; text-align: right;">Cust. Price</th>
@@ -12758,7 +12963,9 @@ renderViewBillPage() {
                     <td style="padding: 10px 12px; text-align: center; color: #64748b;">${idx + 1}</td>
                     <td style="padding: 10px 12px; font-weight: 600; color: #0f172a;">${this.escapeHtml(item.productName)}</td>
                     <td style="padding: 10px 12px; font-family: monospace; color: #2563eb;">${item.barcode ? this.escapeHtml(item.barcode) : '-'}</td>
-                    <td style="padding: 10px 12px; text-align: center; font-weight: 700; color: #0f172a;">${item.quantity}</td>
+                    <td style="padding: 10px 12px; text-align: center; font-weight: 700; color: #0f172a;">${Number(item.inputQty) > 0 ? item.inputQty : item.quantity}</td>
+                    <td style="padding: 10px 12px; text-align: center; font-weight: 700; color: #0284c7;">${item.emptyQty !== null && item.emptyQty !== undefined && Number(item.emptyQty) > 0 ? item.emptyQty : '—'}</td>
+                    <td style="padding: 10px 12px; text-align: center; font-weight: 800; color: #0e7490;">${item.quantity}</td>
                     <td style="padding: 10px 12px; text-align: right; color: #334155;">${this.formatDistributorPrice(item.distributorPrice)}</td>
                     <td style="padding: 10px 12px; text-align: right; color: #d97706;">₹${(item.ownerPrice || 0).toLocaleString('en-IN')}</td>
                     <td style="padding: 10px 12px; text-align: right; color: #059669;">₹${(item.customerPrice || 0).toLocaleString('en-IN')}</td>
