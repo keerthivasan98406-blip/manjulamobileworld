@@ -20,12 +20,12 @@ class OwnerPortalApp {
     }
 
     // MongoDB API URL - Auto-detect local vs production
-    const isLocalhost = window.location.hostname === 'localhost' || 
-                        window.location.hostname === '127.0.0.1' ||
-                        window.location.hostname.startsWith('192.168.') ||
-                        window.location.hostname.startsWith('10.') ||
-                        window.location.hostname.endsWith('.local') ||
-                        window.location.port === '3001';
+    const isLocalhost = window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1' ||
+      window.location.hostname.startsWith('192.168.') ||
+      window.location.hostname.startsWith('10.') ||
+      window.location.hostname.endsWith('.local') ||
+      window.location.port === '3001';
     const isRender = window.location.hostname.includes('onrender.com');
     const LIVE_BACKEND_URL = 'https://manjulamobilesworld-whwt.onrender.com';
 
@@ -89,6 +89,7 @@ class OwnerPortalApp {
     this.purchaseBillsFilterYear = "all";
     this.viewingBillNumber = null;
     this.purchaseDraftRows = [];
+    this.purchaseEntryDate = null;
 
     // Owner Products Page State
     this.ownerProductsSearch = "";
@@ -598,13 +599,18 @@ class OwnerPortalApp {
       }
       if (actionElement && actionElement.dataset.action === "open-add-purchase") {
         if (!this.selectedDistributorId && this.distributors && this.distributors.length > 0) {
-          this.selectedDistributorId = this.distributors[0].distributorId;
+          const lastDraftDistId = localStorage.getItem('manjula_purchase_last_distributor_id');
+          const matchedLast = lastDraftDistId && this.distributors.find(d => String(d.distributorId) === String(lastDraftDistId));
+          this.selectedDistributorId = matchedLast ? matchedLast.distributorId : this.distributors[0].distributorId;
         }
         if (!this.selectedDistributorId) {
           this.showAddDistributorModal();
           return;
         }
-        this.initPurchaseForm();
+        if (!this.loadPurchaseDraftFromStorage(this.selectedDistributorId)) {
+          this.purchaseEntryDate = null;
+          this.initPurchaseForm();
+        }
         this.renderPage("admin-add-distributor-purchase");
       }
       if (actionElement && actionElement.dataset.action === "add-purchase-row") {
@@ -731,6 +737,59 @@ class OwnerPortalApp {
         }, 200);
       }
     })
+
+    // Handle Enter key in purchase entry rows (advance columns, jump to next row on Customer Price)
+    app.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('pur-row-input')) {
+        const field = e.target.dataset.field;
+        if (field === 'barcode') return; // handled by barcode scan lookup
+        e.preventDefault();
+        const idx = parseInt(e.target.dataset.index, 10);
+        if (isNaN(idx)) return;
+
+        const fieldOrder = ['name', 'qty', 'emptyQty', 'dPrice', 'cPrice'];
+        const curPos = fieldOrder.indexOf(field);
+
+        if (field === 'cPrice') {
+          // Ensure next row exists (create if currently on the last row)
+          const nextIdx = idx + 1;
+          if (nextIdx >= this.purchaseDraftRows.length) {
+            const dist = (this.distributors || []).find(d => String(d.distributorId) === String(this.selectedDistributorId));
+            const newBarcode = this.allRowsDisplayMode
+              ? this._generateNextDisplayBarcode()
+              : this.getNextBarcodeForDistributor(dist ? dist.name : 'PUR');
+            const newCategory = this.allRowsDisplayMode ? 'Display' : 'Accessories';
+            this.purchaseDraftRows.push({
+              id: Date.now() + Math.random(),
+              category: newCategory, name: '', barcode: newBarcode, qty: '', emptyQty: '', dPrice: '', oPrice: '', cPrice: '', itemTotal: 0
+            });
+            const tbody = document.getElementById('distributorPurchaseTableBody');
+            if (tbody) {
+              const newRow = this.purchaseDraftRows[nextIdx];
+              const tr = document.createElement('tr');
+              tr.setAttribute('data-row-id', newRow.id);
+              tr.style.borderBottom = '1px solid #334155';
+              tr.style.background = this.allRowsDisplayMode ? 'rgba(124,58,237,0.08)' : 'transparent';
+              tr.innerHTML = this._buildPurchaseRowCellsHTML(newRow, nextIdx);
+              tbody.appendChild(tr);
+            }
+            this.savePurchaseDraftToStorage();
+          }
+          const nextRowName = document.querySelector(`.pur-row-input[data-index="${nextIdx}"][data-field="name"]`);
+          if (nextRowName) {
+            nextRowName.focus();
+            nextRowName.select();
+          }
+        } else if (curPos !== -1 && curPos + 1 < fieldOrder.length) {
+          const nextField = fieldOrder[curPos + 1];
+          const nextInput = document.querySelector(`.pur-row-input[data-index="${idx}"][data-field="${nextField}"]`);
+          if (nextInput) {
+            nextInput.focus();
+            if (typeof nextInput.select === 'function') nextInput.select();
+          }
+        }
+      }
+    });
 
     // Handle Enter key in search inputs
     app.addEventListener('keypress', (e) => {
@@ -6943,7 +7002,7 @@ class OwnerPortalApp {
     (this.sparePartsStock || []).forEach(sp => {
       if (
         (sp.partName || '').toLowerCase().includes(q) ||
-        (sp.partId   || '').toLowerCase().includes(q)
+        (sp.partId || '').toLowerCase().includes(q)
       ) {
         results.push({ name: sp.partName, code: sp.partId, stock: sp.stock, type: 'spare' });
       }
@@ -6951,8 +7010,8 @@ class OwnerPortalApp {
     (this.displayStock || []).forEach(d => {
       if (
         (d.displayName || '').toLowerCase().includes(q) ||
-        (d.barcode     || '').toLowerCase().includes(q) ||
-        (d.displayId   || '').toLowerCase().includes(q)
+        (d.barcode || '').toLowerCase().includes(q) ||
+        (d.displayId || '').toLowerCase().includes(q)
       ) {
         results.push({ name: d.displayName, code: d.barcode || d.displayId, stock: d.stock, type: 'display' });
       }
@@ -6966,10 +7025,10 @@ class OwnerPortalApp {
         onmouseover="this.style.background='#0f172a'" onmouseout="this.style.background=''">
         <div>
           <span style="color:#f8fafc; font-size:13px; font-weight:600;">${this.escapeHtml(r.name)}</span>
-          <span style="background:${r.type==='display'?'#0e4a2a':'#1e3a5f'}; color:${r.type==='display'?'#34d399':'#38bdf8'}; font-size:10px; font-weight:700; padding:1px 5px; border-radius:3px; margin-left:6px;">${r.type==='display'?'🖥️ Display':'🔩 Spare'}</span>
+          <span style="background:${r.type === 'display' ? '#0e4a2a' : '#1e3a5f'}; color:${r.type === 'display' ? '#34d399' : '#38bdf8'}; font-size:10px; font-weight:700; padding:1px 5px; border-radius:3px; margin-left:6px;">${r.type === 'display' ? '🖥️ Display' : '🔩 Spare'}</span>
           <span style="color:#64748b; font-size:11px; margin-left:6px;">${this.escapeHtml(r.code || '')}</span>
         </div>
-        <span style="color:${r.stock>0?'#34d399':'#f87171'}; font-size:11px; font-weight:700; white-space:nowrap;">Stock: ${r.stock}</span>
+        <span style="color:${r.stock > 0 ? '#34d399' : '#f87171'}; font-size:11px; font-weight:700; white-space:nowrap;">Stock: ${r.stock}</span>
       </div>
     `).join('');
     dropdown.style.display = 'block';
@@ -7560,7 +7619,7 @@ class OwnerPortalApp {
       if (!tracking.dateOut) {
         const now = new Date();
         const pad = n => String(n).padStart(2, '0');
-        tracking.dateOut = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+        tracking.dateOut = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
       }
     }
     // Set return date
@@ -7593,7 +7652,7 @@ class OwnerPortalApp {
 
       if (completedAt) updateData.completedAt = completedAt;
       if (deliveredAt) updateData.deliveredAt = deliveredAt;
-      if (dateOut)     updateData.dateOut = dateOut;
+      if (dateOut) updateData.dateOut = dateOut;
 
       const response = await fetch(`${this.API_URL}/tracking/${qrId}`, {
         method: 'PUT',
@@ -7698,10 +7757,10 @@ class OwnerPortalApp {
       if (formIsOpen) {
         // Fill contact details so owner can quickly create a new record for a returning customer
         const setVal = (id, val) => { const el = document.getElementById(id); if (el && val) el.value = val; };
-        setVal('newTrackingContact',  t.contact || '');
+        setVal('newTrackingContact', t.contact || '');
         setVal('newTrackingCustomer', t.customerName || '');
-        setVal('newTrackingDevice',   t.productName || t.deviceModel || '');
-        setVal('newTrackingAddress',  t.address || t.customerAddress || '');
+        setVal('newTrackingDevice', t.productName || t.deviceModel || '');
+        setVal('newTrackingAddress', t.address || t.customerAddress || '');
         // Clear scan input and highlight the filled fields
         const scanInput = document.getElementById('barcodeScanInput');
         if (scanInput) {
@@ -9464,7 +9523,7 @@ class OwnerPortalApp {
       <html><head><title>Spare Parts - Manjula Mobile World</title>
       <style>body{font-family:Arial,sans-serif;padding:20px;} table{width:100%;border-collapse:collapse;font-size:12px;} th{background:#1e293b;color:#fff;padding:10px;text-align:left;} tfoot td{background:#1e293b;color:#fff;font-weight:700;padding:10px;}</style>
       </head><body>
-      <h2 style="margin-bottom:4px;">� Spare Parts — Manjula Mobile World</h2>
+      <h2 style="margin-bottom:4px;">🔩 Spare Parts — Manjula Mobile World</h2>
       <p style="color:#64748b; font-size:12px; margin-bottom:16px;">Generated: ${new Date().toLocaleString('en-IN')}</p>
       <table>
         <thead><tr><th>#</th><th>Part Name</th><th>Part ID</th><th>Owner Price</th><th>Customer Price</th><th>Stock</th><th>Total Value</th></tr></thead>
@@ -9504,64 +9563,64 @@ class OwnerPortalApp {
     URL.revokeObjectURL(url);
   }
 
-  // ===== SPARE PARTS BARCODE & PRINT METHODS =====
-  _generateNextPartId() {
-    const BASE = 1;
-    let max = BASE - 1;
-    (this.sparePartsStock || []).forEach(p => {
-      const num = parseInt(p.partId, 10);
-      if (!isNaN(num) && num > max) max = num;
+// ===== SPARE PARTS BARCODE & PRINT METHODS =====
+_generateNextPartId() {
+  const BASE = 1;
+  let max = BASE - 1;
+  (this.sparePartsStock || []).forEach(p => {
+    const num = parseInt(p.partId, 10);
+    if (!isNaN(num) && num > max) max = num;
+  });
+  const next = max + 1;
+  return String(next).padStart(4, '0');
+}
+
+_renderSparePartsFormBarcode(value) {
+  const canvas = document.getElementById('sparePartFormBarcodeCanvas');
+  if (!canvas) return;
+  if (typeof JsBarcode === 'undefined') {
+    setTimeout(() => this._renderSparePartsFormBarcode(value), 300);
+    return;
+  }
+  // Always prefix with MMW for barcode display
+  const barcodeVal = value ? (value.startsWith('MMW') ? value : 'MMW' + value) : '';
+  if (!barcodeVal) { canvas.style.display = 'none'; return; }
+  try {
+    JsBarcode(canvas, barcodeVal, {
+      format: 'CODE128', width: 2, height: 40,
+      displayValue: true, fontSize: 13, margin: 4,
+      background: '#ffffff', lineColor: '#000000'
     });
-    const next = max + 1;
-    return String(next).padStart(4, '0');
+    canvas.style.display = 'block';
+    canvas.style.margin = '0 auto';
+  } catch (e) { console.warn('Barcode render error:', e); }
+}
+
+_renderEditSparePartsBarcode(value) {
+  const canvas = document.getElementById('editSparePartBarcodeCanvas');
+  if (!canvas) return;
+  if (typeof JsBarcode === 'undefined') {
+    setTimeout(() => this._renderEditSparePartsBarcode(value), 300);
+    return;
   }
+  const barcodeVal = value ? (value.startsWith('MMW') ? value : 'MMW' + value) : '';
+  if (!barcodeVal) { canvas.style.display = 'none'; return; }
+  try {
+    JsBarcode(canvas, barcodeVal, {
+      format: 'CODE128', width: 2, height: 40,
+      displayValue: true, fontSize: 13, margin: 4,
+      background: '#ffffff', lineColor: '#000000'
+    });
+    canvas.style.display = 'block';
+  } catch (e) { console.warn('Barcode render error:', e); }
+}
 
-  _renderSparePartsFormBarcode(value) {
-    const canvas = document.getElementById('sparePartFormBarcodeCanvas');
-    if (!canvas) return;
-    if (typeof JsBarcode === 'undefined') {
-      setTimeout(() => this._renderSparePartsFormBarcode(value), 300);
-      return;
-    }
-    // Always prefix with MMW for barcode display
-    const barcodeVal = value ? (value.startsWith('MMW') ? value : 'MMW' + value) : '';
-    if (!barcodeVal) { canvas.style.display = 'none'; return; }
-    try {
-      JsBarcode(canvas, barcodeVal, {
-        format: 'CODE128', width: 2, height: 40,
-        displayValue: true, fontSize: 13, margin: 4,
-        background: '#ffffff', lineColor: '#000000'
-      });
-      canvas.style.display = 'block';
-      canvas.style.margin = '0 auto';
-    } catch (e) { console.warn('Barcode render error:', e); }
-  }
+printSparePartLabel(partId, partName) {
+  const barVal = (partId || '').trim();
+  const dev = (partName || '').substring(0, 16);
 
-  _renderEditSparePartsBarcode(value) {
-    const canvas = document.getElementById('editSparePartBarcodeCanvas');
-    if (!canvas) return;
-    if (typeof JsBarcode === 'undefined') {
-      setTimeout(() => this._renderEditSparePartsBarcode(value), 300);
-      return;
-    }
-    const barcodeVal = value ? (value.startsWith('MMW') ? value : 'MMW' + value) : '';
-    if (!barcodeVal) { canvas.style.display = 'none'; return; }
-    try {
-      JsBarcode(canvas, barcodeVal, {
-        format: 'CODE128', width: 2, height: 40,
-        displayValue: true, fontSize: 13, margin: 4,
-        background: '#ffffff', lineColor: '#000000'
-      });
-      canvas.style.display = 'block';
-    } catch (e) { console.warn('Barcode render error:', e); }
-  }
-
-  printSparePartLabel(partId, partName) {
-    const barVal = (partId || '').trim();
-    const dev = (partName || '').substring(0, 16);
-
-    const win = window.open('', '_blank', 'width=920,height=480');
-    win.document.write(`<!DOCTYPE html>
+  const win = window.open('', '_blank', 'width=920,height=480');
+  win.document.write(`<!DOCTYPE html>
 <html>
 <head>
   <meta charset="UTF-8">
@@ -9813,99 +9872,99 @@ class OwnerPortalApp {
   <\/script>
 </body>
 </html>`);
-    win.document.close();
-    setTimeout(() => { try { win.focus(); } catch (e) { } }, 200);
-  }
+  win.document.close();
+  setTimeout(() => { try { win.focus(); } catch (e) { } }, 200);
+}
 
   async printSparePartTSCLabel(partId, partName) {
-    const barVal = (partId || '').replace(/[^A-Za-z0-9]/g, '');
-    const dev = (partName || '').substring(0, 14).toUpperCase().replace(/"/g, '');
+  const barVal = (partId || '').replace(/[^A-Za-z0-9]/g, '');
+  const dev = (partName || '').substring(0, 14).toUpperCase().replace(/"/g, '');
 
-    const tspl = [
-      'SIZE 101.5 mm, 25 mm',
-      'GAP 2 mm, 0 mm',
-      'DIRECTION 0,0',
-      'REFERENCE 0,4',
-      'OFFSET 0 mm',
-      'SET PEEL OFF',
-      'SET CUTTER OFF',
-      'SET PARTIAL_CUTTER OFF',
-      'SET TEAR OFF',
-      'CLS',
-      `BARCODE 225,114,"128M",30,0,180,2,4,"!104${barVal}"`,
-      'CODEPAGE 1252',
-      `TEXT 176,78,"0",180,8,8,"${barVal}"`,
-      `TEXT 214,160,"0",180,10,10,"MANJULA MOBILES"`,
-      `TEXT 260,50,"0",180,8,8,"${dev}"`,
-      `TEXT 261,50,"0",180,8,8,"${dev}"`,
-      'BAR 96,12, 78, 2',
-      'BAR 99,11, 1, 2',
-      `BARCODE 496,114,"128M",30,0,180,2,4,"!104${barVal}"`,
-      `TEXT 447,78,"0",180,8,8,"${barVal}"`,
-      `TEXT 485,160,"0",180,10,10,"MANJULA MOBILES"`,
-      `TEXT 531,50,"0",180,8,8,"${dev}"`,
-      `TEXT 532,50,"0",180,8,8,"${dev}"`,
-      'BAR 367,12, 78, 2',
-      'BAR 370,11, 1, 2',
-      `BARCODE 766,114,"128M",30,0,180,2,4,"!104${barVal}"`,
-      `TEXT 717,78,"0",180,8,8,"${barVal}"`,
-      `TEXT 755,160,"0",180,10,10,"MANJULA MOBILES"`,
-      `TEXT 801,50,"0",180,8,8,"${dev}"`,
-      `TEXT 802,50,"0",180,8,8,"${dev}"`,
-      'BAR 637,12, 78, 2',
-      'BAR 640,11, 1, 2',
-      'PRINT 1,1'
-    ].join('\r\n');
+  const tspl = [
+    'SIZE 101.5 mm, 25 mm',
+    'GAP 2 mm, 0 mm',
+    'DIRECTION 0,0',
+    'REFERENCE 0,4',
+    'OFFSET 0 mm',
+    'SET PEEL OFF',
+    'SET CUTTER OFF',
+    'SET PARTIAL_CUTTER OFF',
+    'SET TEAR OFF',
+    'CLS',
+    `BARCODE 225,114,"128M",30,0,180,2,4,"!104${barVal}"`,
+    'CODEPAGE 1252',
+    `TEXT 176,78,"0",180,8,8,"${barVal}"`,
+    `TEXT 214,160,"0",180,10,10,"MANJULA MOBILES"`,
+    `TEXT 260,50,"0",180,8,8,"${dev}"`,
+    `TEXT 261,50,"0",180,8,8,"${dev}"`,
+    'BAR 96,12, 78, 2',
+    'BAR 99,11, 1, 2',
+    `BARCODE 496,114,"128M",30,0,180,2,4,"!104${barVal}"`,
+    `TEXT 447,78,"0",180,8,8,"${barVal}"`,
+    `TEXT 485,160,"0",180,10,10,"MANJULA MOBILES"`,
+    `TEXT 531,50,"0",180,8,8,"${dev}"`,
+    `TEXT 532,50,"0",180,8,8,"${dev}"`,
+    'BAR 367,12, 78, 2',
+    'BAR 370,11, 1, 2',
+    `BARCODE 766,114,"128M",30,0,180,2,4,"!104${barVal}"`,
+    `TEXT 717,78,"0",180,8,8,"${barVal}"`,
+    `TEXT 755,160,"0",180,10,10,"MANJULA MOBILES"`,
+    `TEXT 801,50,"0",180,8,8,"${dev}"`,
+    `TEXT 802,50,"0",180,8,8,"${dev}"`,
+    'BAR 637,12, 78, 2',
+    'BAR 640,11, 1, 2',
+    'PRINT 1,1'
+  ].join('\r\n');
 
+  try {
+    const response = await fetch('http://localhost:9101/print', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tspl })
+    });
+    const result = await response.json();
+    if (result.success) {
+      const btn = document.activeElement;
+      if (btn && btn.textContent) {
+        const orig = btn.textContent;
+        btn.textContent = '✅ Printed!';
+        btn.style.background = '#10b981';
+        setTimeout(() => { btn.textContent = orig; btn.style.background = ''; }, 2000);
+      }
+      return;
+    }
+    throw new Error(result.error || 'Agent print failed');
+  } catch (agentErr) {
     try {
-      const response = await fetch('http://localhost:9101/print', {
+      const response = await fetch(`${this.API_URL}/print-label`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ tspl })
       });
       const result = await response.json();
-      if (result.success) {
-        const btn = document.activeElement;
-        if (btn && btn.textContent) {
-          const orig = btn.textContent;
-          btn.textContent = '✅ Printed!';
-          btn.style.background = '#10b981';
-          setTimeout(() => { btn.textContent = orig; btn.style.background = ''; }, 2000);
-        }
-        return;
-      }
-      throw new Error(result.error || 'Agent print failed');
-    } catch (agentErr) {
-      try {
-        const response = await fetch(`${this.API_URL}/print-label`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ tspl })
-        });
-        const result = await response.json();
-        if (result.success) return;
-        throw new Error(result.error);
-      } catch (serverErr) {
-        const blob = new Blob([tspl], { type: 'application/octet-stream' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = `label-${barVal}.prn`; a.click();
-        URL.revokeObjectURL(url);
-        alert('⚠️ Print agent not running.\n\nFile downloaded: label-' + barVal + '.prn\n\nTo enable one-click printing:\n1. Run print-agent/start-agent.bat on this PC\n2. Keep it running in the background');
-      }
+      if (result.success) return;
+      throw new Error(result.error);
+    } catch (serverErr) {
+      const blob = new Blob([tspl], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `label-${barVal}.prn`; a.click();
+      URL.revokeObjectURL(url);
+      alert('⚠️ Print agent not running.\n\nFile downloaded: label-' + barVal + '.prn\n\nTo enable one-click printing:\n1. Run print-agent/start-agent.bat on this PC\n2. Keep it running in the background');
     }
   }
+}
 
-  // ===== DISTRIBUTOR SYSTEM METHODS =====
+// ===== DISTRIBUTOR SYSTEM METHODS =====
 
-  // 1. Distributor Management Main Page
-  renderDistributorsPage() {
-    const search = (this.distributorSearch || "").toLowerCase();
-    const filtered = this.distributors.filter(d =>
-      (d.name && d.name.toLowerCase().includes(search)) || (d.mobile && d.mobile.includes(search))
-    );
+// 1. Distributor Management Main Page
+renderDistributorsPage() {
+  const search = (this.distributorSearch || "").toLowerCase();
+  const filtered = this.distributors.filter(d =>
+    (d.name && d.name.toLowerCase().includes(search)) || (d.mobile && d.mobile.includes(search))
+  );
 
-    return `
+  return `
       <div style="min-height: 100vh; background-color: #0f172a; color: #f8fafc; padding-top: 96px; padding-bottom: 80px;">
         <div class="container" style="max-width: 1300px; margin: 0 auto; padding: 0 20px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
@@ -10008,42 +10067,42 @@ class OwnerPortalApp {
         </div>
       </div>
     `;
-  }
+}
 
-  // 2. Distributor Profile / History Page
-  renderDistributorProfilePage() {
-    const distributor = this.distributors.find(d => String(d.distributorId) === String(this.selectedDistributorId));
-    if (!distributor) {
-      return `
+// 2. Distributor Profile / History Page
+renderDistributorProfilePage() {
+  const distributor = this.distributors.find(d => String(d.distributorId) === String(this.selectedDistributorId));
+  if (!distributor) {
+    return `
         <div style="min-height: 100vh; background-color: #0f172a; color: #f8fafc; padding-top: 96px; text-align: center;">
           <h2>Distributor not found</h2>
           <button class="btn btn-primary" data-page="admin-distributors">← Back to Distributors</button>
         </div>
       `;
-    }
+  }
 
-    const search = (this.distributorPurchaseSearch || "").toLowerCase();
-    const monthFilter = this.distributorPurchaseFilterMonth || "all";
-    const yearFilter = this.distributorPurchaseFilterYear || "all";
+  const search = (this.distributorPurchaseSearch || "").toLowerCase();
+  const monthFilter = this.distributorPurchaseFilterMonth || "all";
+  const yearFilter = this.distributorPurchaseFilterYear || "all";
 
-    // Filter purchases for this distributor
-    let purchases = this.purchaseBills.filter(p => String(p.distributorId) === String(distributor.distributorId));
+  // Filter purchases for this distributor
+  let purchases = this.purchaseBills.filter(p => String(p.distributorId) === String(distributor.distributorId));
 
-    if (search) {
-      purchases = purchases.filter(p =>
-        p.billNumber.toLowerCase().includes(search) ||
-        (p.items && p.items.some(it => it.productName.toLowerCase().includes(search) || (it.barcode && it.barcode.toLowerCase().includes(search))))
-      );
-    }
+  if (search) {
+    purchases = purchases.filter(p =>
+      p.billNumber.toLowerCase().includes(search) ||
+      (p.items && p.items.some(it => it.productName.toLowerCase().includes(search) || (it.barcode && it.barcode.toLowerCase().includes(search))))
+    );
+  }
 
-    if (monthFilter !== "all") {
-      purchases = purchases.filter(p => p.month === monthFilter);
-    }
-    if (yearFilter !== "all") {
-      purchases = purchases.filter(p => String(p.year) === String(yearFilter));
-    }
+  if (monthFilter !== "all") {
+    purchases = purchases.filter(p => p.month === monthFilter);
+  }
+  if (yearFilter !== "all") {
+    purchases = purchases.filter(p => String(p.year) === String(yearFilter));
+  }
 
-    return `
+  return `
       <div style="min-height: 100vh; background-color: #0f172a; color: #f8fafc; padding-top: 96px; padding-bottom: 80px;">
         <div class="container" style="max-width: 1300px; margin: 0 auto; padding: 0 20px;">
           <!-- Top Breadcrumb & Profile Header -->
@@ -10150,75 +10209,194 @@ class OwnerPortalApp {
         </div>
       </div>
     `;
-  }
+}
 
-  // Initialize Purchase Entry Form Draft Rows
-  // Generate next barcode for a distributor: first 3 letters of name + sequential number
-  // e.g. distributor "Keerthi" → KEE01, KEE02, KEE03...
-  // Scans all existing purchase bills AND current draft rows to find the highest number used
-  getNextBarcodeForDistributor(distributorName) {
-    const prefix = (distributorName || 'PUR').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3).padEnd(3, 'X');
-    let maxNum = 0;
-    // Scan saved purchase bills
-    (this.purchaseBills || []).forEach(bill => {
-      (bill.items || []).forEach(item => {
-        const bc = (item.barcode || '').toUpperCase();
-        if (bc.startsWith(prefix)) {
-          const num = parseInt(bc.slice(prefix.length), 10);
-          if (!isNaN(num) && num > maxNum) maxNum = num;
-        }
-      });
-    });
-    // Scan current draft rows
-    (this.purchaseDraftRows || []).forEach(row => {
-      const bc = (row.barcode || '').toUpperCase();
+// Initialize Purchase Entry Form Draft Rows
+// Generate next barcode for a distributor: first 3 letters of name + sequential number
+// e.g. distributor "Keerthi" → KEE01, KEE02, KEE03...
+// Scans all existing purchase bills AND current draft rows to find the highest number used
+getNextBarcodeForDistributor(distributorName) {
+  const prefix = (distributorName || 'PUR').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3).padEnd(3, 'X');
+  let maxNum = 0;
+  // Scan saved purchase bills
+  (this.purchaseBills || []).forEach(bill => {
+    (bill.items || []).forEach(item => {
+      const bc = (item.barcode || '').toUpperCase();
       if (bc.startsWith(prefix)) {
         const num = parseInt(bc.slice(prefix.length), 10);
         if (!isNaN(num) && num > maxNum) maxNum = num;
       }
     });
-    return prefix + String(maxNum + 1).padStart(2, '0');
-  }
-
-  initPurchaseForm() {
-    const distributor = (this.distributors || []).find(d => String(d.distributorId) === String(this.selectedDistributorId));
-    const dname = distributor ? distributor.name : 'PUR';
-    // Reset display-all mode for fresh form
-    this.allRowsDisplayMode = false;
-
-    // Reset display-all mode for fresh form
-    const prefix = (dname || 'PUR').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3).padEnd(3, 'X');
-
-    // Find the highest existing barcode number for this prefix across saved bills
-    let maxNum = 0;
-    (this.purchaseBills || []).forEach(bill => {
-      (bill.items || []).forEach(item => {
-        const bc = (item.barcode || '').toUpperCase();
-        if (bc.startsWith(prefix)) {
-          const num = parseInt(bc.slice(prefix.length), 10);
-          if (!isNaN(num) && num > maxNum) maxNum = num;
-        }
-      });
-    });
-
-    // Assign sequential barcodes starting from maxNum+1
-    this.purchaseDraftRows = [
-      { id: 1, name: '', barcode: prefix + String(++maxNum).padStart(2, '0'), category: 'Accessories', qty: '', dPrice: '', oPrice: '', cPrice: '', itemTotal: 0 },
-      { id: 2, name: '', barcode: prefix + String(++maxNum).padStart(2, '0'), category: 'Accessories', qty: '', dPrice: '', oPrice: '', cPrice: '', itemTotal: 0 },
-      { id: 3, name: '', barcode: prefix + String(++maxNum).padStart(2, '0'), category: 'Accessories', qty: '', dPrice: '', oPrice: '', cPrice: '', itemTotal: 0 }
-    ];
-  }
-
-  // 3. Dynamic Auto-expanding Matrix Purchase Entry Page
-  renderAddDistributorPurchasePage() {
-    let distributor = (this.distributors || []).find(d => String(d.distributorId) === String(this.selectedDistributorId));
-    if (!distributor && this.distributors && this.distributors.length > 0) {
-      this.selectedDistributorId = this.distributors[0].distributorId;
-      distributor = this.distributors[0];
+  });
+  // Scan current draft rows
+  (this.purchaseDraftRows || []).forEach(row => {
+    const bc = (row.barcode || '').toUpperCase();
+    if (bc.startsWith(prefix)) {
+      const num = parseInt(bc.slice(prefix.length), 10);
+      if (!isNaN(num) && num > maxNum) maxNum = num;
     }
+  });
+  return prefix + String(maxNum + 1).padStart(2, '0');
+}
 
-    if (!distributor) {
-      return `
+getPurchaseRowEffectiveQty(row) {
+  const qty = parseInt(row?.qty) || 0;
+  const emptyRaw = row?.emptyQty !== undefined && row?.emptyQty !== null ? String(row.emptyQty).trim() : '';
+  if (emptyRaw === '') return qty;
+  const emptyVal = parseFloat(emptyRaw);
+  if (isNaN(emptyVal)) return qty;
+  return Math.round(qty * emptyVal);
+}
+
+_hasPurchaseDraftContent(rows) {
+  return (rows || []).some(r =>
+    (r.name && String(r.name).trim() !== '') ||
+    (r.qty !== undefined && r.qty !== null && String(r.qty).trim() !== '') ||
+    (r.emptyQty !== undefined && r.emptyQty !== null && String(r.emptyQty).trim() !== '') ||
+    (r.dPrice !== undefined && r.dPrice !== null && String(r.dPrice).trim() !== '') ||
+    (r.oPrice !== undefined && r.oPrice !== null && String(r.oPrice).trim() !== '') ||
+    (r.cPrice !== undefined && r.cPrice !== null && String(r.cPrice).trim() !== '')
+  );
+}
+
+savePurchaseDraftToStorage() {
+  try {
+    const distId = String(this.selectedDistributorId || '');
+    if (!distId) return;
+    const dateEl = document.getElementById('purchaseEntryDate');
+    if (dateEl && dateEl.value) {
+      this.purchaseEntryDate = dateEl.value;
+    }
+    const drafts = JSON.parse(localStorage.getItem('manjula_purchase_bill_drafts') || '{}');
+    const hasContent = this._hasPurchaseDraftContent(this.purchaseDraftRows);
+    if (hasContent) {
+      drafts[distId] = {
+        distributorId: distId,
+        purchaseDate: this.purchaseEntryDate || new Date().toISOString().split('T')[0],
+        allRowsDisplayMode: !!this.allRowsDisplayMode,
+        rows: this.purchaseDraftRows,
+        updatedAt: new Date().toISOString()
+      };
+      localStorage.setItem('manjula_purchase_bill_drafts', JSON.stringify(drafts));
+      localStorage.setItem('manjula_purchase_last_distributor_id', distId);
+    } else {
+      delete drafts[distId];
+      localStorage.setItem('manjula_purchase_bill_drafts', JSON.stringify(drafts));
+      if (localStorage.getItem('manjula_purchase_last_distributor_id') === distId) {
+        localStorage.removeItem('manjula_purchase_last_distributor_id');
+      }
+    }
+    const badge = document.getElementById('purchaseAutoSaveBadge');
+    if (badge) {
+      badge.textContent = hasContent ? '💾 Auto-saved' : '📝 Draft empty';
+      badge.style.color = hasContent ? '#34d399' : '#94a3b8';
+      badge.style.borderColor = hasContent ? 'rgba(52,211,153,0.4)' : '#475569';
+    }
+  } catch (e) {
+    console.warn('Could not save purchase draft:', e);
+  }
+}
+
+loadPurchaseDraftFromStorage(distributorId) {
+  try {
+    const distId = String(distributorId || this.selectedDistributorId || '');
+    if (!distId) return false;
+    const drafts = JSON.parse(localStorage.getItem('manjula_purchase_bill_drafts') || '{}');
+    const draft = drafts[distId];
+    if (!draft || !Array.isArray(draft.rows) || !this._hasPurchaseDraftContent(draft.rows)) {
+      return false;
+    }
+    this.allRowsDisplayMode = !!draft.allRowsDisplayMode;
+    this.purchaseEntryDate = draft.purchaseDate || null;
+    this.purchaseDraftRows = draft.rows.map((r, idx) => {
+      const effectiveQty = this.getPurchaseRowEffectiveQty(r);
+      const cPrice = parseFloat(r.cPrice) || 0;
+      return {
+        id: r.id || (Date.now() + idx),
+        name: r.name || '',
+        barcode: r.barcode || '',
+        category: r.category || 'Accessories',
+        qty: r.qty !== undefined && r.qty !== null ? r.qty : '',
+        emptyQty: r.emptyQty !== undefined && r.emptyQty !== null ? r.emptyQty : '',
+        dPrice: r.dPrice !== undefined && r.dPrice !== null ? r.dPrice : '',
+        oPrice: r.oPrice !== undefined && r.oPrice !== null ? r.oPrice : '',
+        cPrice: r.cPrice !== undefined && r.cPrice !== null ? r.cPrice : '',
+        itemTotal: effectiveQty * cPrice
+      };
+    });
+    return true;
+  } catch (e) {
+    console.warn('Could not load purchase draft:', e);
+    return false;
+  }
+}
+
+clearPurchaseDraftStorage(distributorId, reinit = false) {
+  try {
+    const distId = String(distributorId || this.selectedDistributorId || '');
+    if (distId) {
+      const drafts = JSON.parse(localStorage.getItem('manjula_purchase_bill_drafts') || '{}');
+      delete drafts[distId];
+      localStorage.setItem('manjula_purchase_bill_drafts', JSON.stringify(drafts));
+      if (localStorage.getItem('manjula_purchase_last_distributor_id') === distId) {
+        localStorage.removeItem('manjula_purchase_last_distributor_id');
+      }
+    }
+    if (reinit) {
+      this.purchaseEntryDate = null;
+      this.initPurchaseForm();
+      this.renderPage('admin-add-distributor-purchase');
+    }
+  } catch (e) {
+    console.warn('Could not clear purchase draft:', e);
+  }
+}
+
+initPurchaseForm() {
+  const distributor = (this.distributors || []).find(d => String(d.distributorId) === String(this.selectedDistributorId));
+  const dname = distributor ? distributor.name : 'PUR';
+  // Reset display-all mode for fresh form
+  this.allRowsDisplayMode = false;
+  this.allRowsSpareMode = false;
+
+  const prefix = (dname || 'PUR').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3).padEnd(3, 'X');
+
+  // Find the highest existing barcode number for this prefix across saved bills
+  let maxNum = 0;
+  (this.purchaseBills || []).forEach(bill => {
+    (bill.items || []).forEach(item => {
+      const bc = (item.barcode || '').toUpperCase();
+      if (bc.startsWith(prefix)) {
+        const num = parseInt(bc.slice(prefix.length), 10);
+        if (!isNaN(num) && num > maxNum) maxNum = num;
+      }
+    });
+  });
+
+  // Assign sequential barcodes starting from maxNum+1
+  this.purchaseDraftRows = [
+    { id: 1, name: '', barcode: prefix + String(++maxNum).padStart(2, '0'), category: 'Accessories', qty: '', emptyQty: '', dPrice: '', oPrice: '', cPrice: '', itemTotal: 0 },
+    { id: 2, name: '', barcode: prefix + String(++maxNum).padStart(2, '0'), category: 'Accessories', qty: '', emptyQty: '', dPrice: '', oPrice: '', cPrice: '', itemTotal: 0 },
+    { id: 3, name: '', barcode: prefix + String(++maxNum).padStart(2, '0'), category: 'Accessories', qty: '', emptyQty: '', dPrice: '', oPrice: '', cPrice: '', itemTotal: 0 }
+  ];
+}
+
+// 3. Dynamic Auto-expanding Matrix Purchase Entry Page
+renderAddDistributorPurchasePage() {
+  if (!this.selectedDistributorId && this.distributors && this.distributors.length > 0) {
+    const lastDraftDistId = localStorage.getItem('manjula_purchase_last_distributor_id');
+    const matchedLast = lastDraftDistId && this.distributors.find(d => String(d.distributorId) === String(lastDraftDistId));
+    this.selectedDistributorId = matchedLast ? matchedLast.distributorId : this.distributors[0].distributorId;
+  }
+
+  let distributor = (this.distributors || []).find(d => String(d.distributorId) === String(this.selectedDistributorId));
+  if (!distributor && this.distributors && this.distributors.length > 0) {
+    this.selectedDistributorId = this.distributors[0].distributorId;
+    distributor = this.distributors[0];
+  }
+
+  if (!distributor) {
+    return `
         <div style="min-height: 100vh; background-color: #0f172a; color: #f8fafc; padding-top: 96px; text-align: center;">
           <h2>No Distributors Found</h2>
           <p style="color: #94a3b8; margin-bottom: 20px;">Please create a distributor profile first before adding a purchase transaction.</p>
@@ -10226,31 +10404,39 @@ class OwnerPortalApp {
           <button class="btn" data-page="admin-display-stock" style="margin-left:10px; background:#475569; color:#fff;">← Back to Display Stock</button>
         </div>
       `;
-    }
+  }
 
-    if (!this.purchaseDraftRows || this.purchaseDraftRows.length === 0) {
+  if (!this.purchaseDraftRows || this.purchaseDraftRows.length === 0) {
+    if (!this.loadPurchaseDraftFromStorage(distributor.distributorId)) {
       this.initPurchaseForm();
     }
+  }
 
-    let initialValidCount = 0;
-    let initialTotalQty = 0;
-    let initialGrandTotal = 0;
-    (this.purchaseDraftRows || []).forEach(row => {
-      const qty = parseInt(row.qty) || 0;
-      const cPrice = parseFloat(row.cPrice) || 0;
-      row.itemTotal = qty * cPrice;
-      if (row.name && row.name.trim() !== '' && qty > 0) {
-        initialValidCount++;
-        initialTotalQty += qty;
-        initialGrandTotal += row.itemTotal;
-      }
-    });
+  let initialValidCount = 0;
+  let initialRawQty = 0;
+  let initialTotalTally = 0;
+  let initialGrandTotal = 0;
+  (this.purchaseDraftRows || []).forEach(row => {
+    const rawQty = parseInt(row.qty) || 0;
+    const effectiveQty = this.getPurchaseRowEffectiveQty(row);
+    const cPrice = parseFloat(row.cPrice) || 0;
+    row.itemTotal = effectiveQty * cPrice;
+    if (rawQty > 0) {
+      initialRawQty += rawQty;
+      initialTotalTally += effectiveQty;
+    }
+    if (row.name && row.name.trim() !== '' && effectiveQty > 0) {
+      initialValidCount++;
+    }
+    initialGrandTotal += row.itemTotal;
+  });
 
-    const todayStr = new Date().toISOString().split('T')[0];
+  const hasSavedDraft = this._hasPurchaseDraftContent(this.purchaseDraftRows);
+  const todayStr = this.purchaseEntryDate || new Date().toISOString().split('T')[0];
 
-    return `
+  return `
       <div style="min-height: 100vh; background-color: #0f172a; color: #f8fafc; padding-top: 96px; padding-bottom: 80px;">
-        <div class="container" style="max-width: 1400px; margin: 0 auto; padding: 0 20px;">
+        <div class="container" style="max-width: 1440px; margin: 0 auto; padding: 0 20px;">
           
           <!-- Header Bar -->
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 16px;">
@@ -10258,9 +10444,15 @@ class OwnerPortalApp {
               <button data-page="admin-display-stock" style="background: transparent; border: none; color: #38bdf8; cursor: pointer; font-size: 14px; font-weight: 600; margin-bottom: 6px;">
                 ← Back to Display Stock Page
               </button>
-              <h1 style="font-size: 28px; font-weight: 700; color: #ffffff; margin: 0;">➕ Add Purchase Transaction</h1>
+              <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                <h1 style="font-size: 28px; font-weight: 700; color: #ffffff; margin: 0;">➕ Add Purchase Transaction</h1>
+                <span id="purchaseAutoSaveBadge" style="font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 9999px; background: rgba(15,23,42,0.8); border: 1px solid ${hasSavedDraft ? 'rgba(52,211,153,0.4)' : '#475569'}; color: ${hasSavedDraft ? '#34d399' : '#94a3b8'};">
+                  ${hasSavedDraft ? '💾 Auto-saved' : '📝 Draft empty'}
+                </span>
+              </div>
             </div>
-            <div style="display: flex; gap: 12px;">
+            <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+              <button type="button" onclick="if(confirm('Clear all unsaved rows for this distributor?')) app.clearPurchaseDraftStorage('${distributor.distributorId}', true)" class="btn" style="background: #334155; color: #fca5a5; border: 1px solid #ef4444; padding: 12px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer;">🧹 Clear Draft</button>
               <button data-page="admin-display-stock" class="btn" style="background: #475569; color: white; border: none; padding: 12px 20px; border-radius: 8px; font-size: 15px; cursor: pointer;">Cancel</button>
               <button data-action="save-distributor-purchase" class="btn btn-primary" style="background: linear-gradient(135deg, #10b981, #059669); color: white; border: none; padding: 12px 24px; font-weight: 700; border-radius: 8px; font-size: 16px; cursor: pointer; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);">
                 💾 Save & Complete Purchase
@@ -10273,7 +10465,7 @@ class OwnerPortalApp {
             <div>
               <span style="color: #94a3b8; font-size: 13px; text-transform: uppercase; font-weight: 700;">Purchasing From:</span>
               <div style="margin-top: 4px;">
-                <select onchange="app.selectedDistributorId = this.value; app.initPurchaseForm(); app.renderPage('admin-add-distributor-purchase')" 
+                <select onchange="app.selectedDistributorId = this.value; if(!app.loadPurchaseDraftFromStorage(this.value)){ app.purchaseEntryDate = null; app.initPurchaseForm(); } app.renderPage('admin-add-distributor-purchase')" 
                   style="padding: 8px 14px; background: #0f172a; border: 1px solid #475569; color: #fff; border-radius: 8px; font-size: 16px; font-weight: 700;">
                   ${this.distributors.map(d => `
                     <option value="${d.distributorId}" ${String(d.distributorId) === String(distributor.distributorId) ? 'selected' : ''}>
@@ -10285,13 +10477,13 @@ class OwnerPortalApp {
             </div>
             <div style="display: flex; align-items: center; gap: 12px;">
               <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">Purchase Date:</label>
-              <input type="date" id="purchaseEntryDate" value="${todayStr}" class="input" style="padding: 10px 14px; background: #0f172a; border: 1px solid #475569; color: #fff; border-radius: 8px; font-size: 14px;">
+              <input type="date" id="purchaseEntryDate" value="${this.escapeHtml(todayStr)}" oninput="app.purchaseEntryDate = this.value; app.savePurchaseDraftToStorage()" class="input" style="padding: 10px 14px; background: #0f172a; border: 1px solid #475569; color: #fff; border-radius: 8px; font-size: 14px;">
             </div>
           </div>
 
           <!-- Dynamic Product Input Table Instructions -->
-          <div style="background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; color: #93c5fd; font-size: 13px; display: flex; align-items: center; justify-content: space-between;">
-            <span>💡 <strong>Automatic Row Entry:</strong> Type into the last row or press Tab/Enter to automatically create the next row. Enter as many products as needed (1 to 100+).</span>
+          <div style="background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; color: #93c5fd; font-size: 13px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+            <span>💡 <strong>Auto-Save &amp; Tally:</strong> Entries auto-save as you type (deleted rows are removed from auto-save). Enter <strong>Empty</strong> next to <strong>Qty</strong> to see <strong>Tally</strong> (e.g. Qty 5 × Empty 2 = 10). Distributor Price is optional.</span>
             <button data-action="add-purchase-row" style="background: #2563eb; color: white; border: none; padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;">+ Add Row Manually</button>
           </div>
 
@@ -10301,25 +10493,32 @@ class OwnerPortalApp {
               <table id="distributorPurchaseTable" style="width: 100%; border-collapse: collapse; text-align: left; color: #e2e8f0; font-size: 14px;">
                 <thead style="background: #0f172a; border-bottom: 2px solid #334155;">
                   <tr style="color: #94a3b8; font-weight: 700; text-transform: uppercase; font-size: 12px; letter-spacing: 0.5px;">
-                    <th style="padding: 14px 16px; width: 60px; text-align: center;">
+                    <th style="padding: 14px 10px; width: 60px; text-align: center;">
                       <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
                         <span>#</span>
-                        <button type="button" onclick="app.setAllRowsDisplay()"
+                        <button type="button" tabindex="-1" onclick="app.setAllRowsDisplay()"
                           title="Mark all rows as Display"
                           style="background:linear-gradient(135deg,#7c3aed,#5b21b6); color:#fff; border:none; border-radius:5px; padding:2px 6px; font-size:10px; font-weight:700; cursor:pointer; white-space:nowrap;">
                           🖥️ All
                         </button>
+                        <button type="button" tabindex="-1" onclick="app.setAllRowsSpare()"
+                          title="Mark all rows as Spare Parts"
+                          style="background:linear-gradient(135deg,#0ea5e9,#0369a1); color:#fff; border:none; border-radius:5px; padding:2px 6px; font-size:10px; font-weight:700; cursor:pointer; white-space:nowrap; margin-top:2px;">
+                          🔩 All
+                        </button>
                       </div>
                     </th>
-                    <th style="padding: 14px 16px; width: 70px; text-align: center;" title="Tick ✅ = Display category">🖥️ Disp</th>
-                    <th style="padding: 14px 16px; min-width: 140px;">Barcode</th>
-                    <th style="padding: 14px 16px; min-width: 220px;">Product Name *</th>
-                    <th style="padding: 14px 16px; min-width: 120px;">Category</th>
-                    <th style="padding: 14px 16px; width: 100px; text-align: center;">Qty *</th>
-                    <th style="padding: 14px 16px; min-width: 130px;">Distributor Price (₹) *</th>
-                    <th style="padding: 14px 16px; min-width: 130px;">Customer Price (₹)</th>
-                    <th style="padding: 14px 16px; min-width: 130px; text-align: right;">Item Total (₹)</th>
-                    <th style="padding: 14px 16px; width: 60px; text-align: center;">Action</th>
+                    <th style="padding: 14px 10px; width: 65px; text-align: center;" title="Tick ✅ = Display category">🖥️ Disp</th>
+                    <th style="padding: 14px 10px; min-width: 125px;">Barcode</th>
+                    <th style="padding: 14px 10px; min-width: 190px;">Product Name *</th>
+                    <th style="padding: 14px 10px; min-width: 110px;">Category</th>
+                    <th style="padding: 14px 10px; width: 85px; text-align: center;">Qty *</th>
+                    <th style="padding: 14px 10px; width: 95px; text-align: center;" title="Multiplier tallied with Qty (e.g. Qty 5 × Empty 2 = 10)">Empty</th>
+                    <th style="padding: 14px 10px; width: 85px; text-align: center; color: #38bdf8;" title="Qty × Empty">Tally</th>
+                    <th style="padding: 14px 10px; min-width: 130px;">Distributor Price (₹) <span style="font-size:10px; color:#64748b; text-transform:none;">(Opt.)</span></th>
+                    <th style="padding: 14px 10px; min-width: 120px;">Customer Price (₹)</th>
+                    <th style="padding: 14px 10px; min-width: 115px; text-align: right;">Item Total (₹)</th>
+                    <th style="padding: 14px 10px; width: 60px; text-align: center;">Action</th>
                   </tr>
                 </thead>
                 <tbody id="distributorPurchaseTableBody">
@@ -10330,694 +10529,771 @@ class OwnerPortalApp {
 
             <!-- Grand Totals Footer Bar -->
             <div style="background: #0f172a; border-top: 2px solid #334155; padding: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
-              <div style="display: flex; gap: 24px; color: #cbd5e1; font-size: 15px;">
+              <div style="display: flex; gap: 24px; color: #cbd5e1; font-size: 15px; flex-wrap: wrap;">
                 <span>Total Items: <strong id="purchaseTotalProducts" style="color: #f59e0b; font-size: 18px;">${initialValidCount}</strong></span>
-                <span>Total Quantity: <strong id="purchaseTotalQuantity" style="color: #a7f3d0; font-size: 18px;">${initialTotalQty}</strong></span>
+                <span>Total Quantity: <strong id="purchaseTotalQuantity" style="color: #a7f3d0; font-size: 18px;">${initialRawQty}</strong></span>
               </div>
-              <div style="font-size: 22px; font-weight: 700; color: #34d399;">
-                Grand Total: <span id="purchaseGrandTotal" style="font-size: 26px; color: #34d399;">₹${initialGrandTotal.toLocaleString('en-IN')}</span>
+              <div style="display: flex; gap: 28px; align-items: center; flex-wrap: wrap;">
+                <div style="font-size: 20px; font-weight: 700; color: #38bdf8;">
+                  Total Tally: <span id="purchaseTotalTally" style="font-size: 24px; color: #38bdf8;">${initialTotalTally.toLocaleString('en-IN')}</span>
+                </div>
+                <div style="font-size: 22px; font-weight: 700; color: #34d399;">
+                  Grand Total: <span id="purchaseGrandTotal" style="font-size: 26px; color: #34d399;">₹${initialGrandTotal.toLocaleString('en-IN')}</span>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </div>
     `;
-  }
+}
 
-  // Render Rows for Purchase Form
-  renderPurchaseDraftTableRows() {
-    // Auto-generate barcodes for all rows that don't have one yet
-    const distributor = (this.distributors || []).find(d => String(d.distributorId) === String(this.selectedDistributorId));
-    const dname = distributor ? distributor.name : 'PUR';
-    this.purchaseDraftRows.forEach((row, idx) => {
-      if (!row.barcode) {
-        row.barcode = this.getNextBarcodeForDistributor(dname);
-      }
-    });
-
-    return this.purchaseDraftRows.map((row, idx) => {
-      const cat = row.category || 'Accessories';
-      const isDisplay = (cat === 'Display');
-      const barVal = (row.barcode || '').trim();
-      const nameVal = (row.name || '').replace(/'/g, "\\'");
-      const cPrice = row.cPrice || '';
-      return `
-      <tr data-row-id="${row.id}" style="border-bottom: 1px solid #334155; background: ${isDisplay ? 'rgba(124,58,237,0.08)' : 'transparent'};">
+_buildPurchaseRowCellsHTML(row, idx) {
+  const cat = row.category || 'Accessories';
+  const isDisplay = (cat === 'Display');
+  const barVal = (row.barcode || '').trim();
+  const nameVal = (row.name || '').replace(/'/g, "\\'");
+  const cPrice = row.cPrice !== undefined && row.cPrice !== null ? String(row.cPrice) : '';
+  const qtyNum = parseInt(row.qty) || 0;
+  const emptyRaw = row.emptyQty !== undefined && row.emptyQty !== null ? String(row.emptyQty).trim() : '';
+  const effectiveQty = this.getPurchaseRowEffectiveQty(row);
+  const tallyDisplay = qtyNum > 0 ? effectiveQty : '—';
+  return `
         <td style="padding: 6px 8px; text-align: center; color: #64748b; font-weight: 600;">
           <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
             <span style="font-size:12px;">${idx + 1}</span>
-            <button type="button" onclick="app.scanBarcodeForPurchaseRow(${idx})"
+            <button type="button" tabindex="-1" onclick="app.scanBarcodeForPurchaseRow(${idx})"
               title="Scan barcode to auto-fill this row"
               style="background:#4f46e5; color:#fff; border:none; border-radius:5px; padding:3px 7px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">
               📷
             </button>
           </div>
         </td>
-        <td style="padding: 8px 10px; text-align: center;">
-          <button onclick="app.togglePurchaseRowDisplay(${idx})"
+        <td style="padding: 8px 8px; text-align: center;">
+          <button type="button" tabindex="-1" onclick="app.togglePurchaseRowDisplay(${idx})"
             title="${isDisplay ? 'Display (click to unset)' : 'Accessories (click to set as Display)'}"
             style="width:36px; height:36px; border-radius:8px; border:2px solid ${isDisplay ? '#7c3aed' : '#475569'}; background:${isDisplay ? 'linear-gradient(135deg,#7c3aed,#5b21b6)' : '#0f172a'}; color:#fff; font-size:18px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; transition:all 0.2s;">
             ${isDisplay ? '✅' : '⬜'}
           </button>
         </td>
-        <td style="padding: 8px 10px;">
+        <td style="padding: 8px 8px;">
           <input type="text" class="pur-row-input" data-index="${idx}" data-field="barcode" value="${this.escapeHtml(row.barcode || '')}" placeholder="Auto-generated"
-            style="width:100%; padding:8px 12px; background:#0d1f0d; border:1px solid #16a34a; color:#4ade80; border-radius:6px; font-size:13px; font-family:monospace; font-weight:700;">
+            style="width:100%; padding:8px 10px; background:#0d1f0d; border:1px solid #16a34a; color:#4ade80; border-radius:6px; font-size:13px; font-family:monospace; font-weight:700;">
         </td>
-        <td style="padding: 8px 10px;">
+        <td style="padding: 8px 8px;">
           <input type="text" class="pur-row-input" data-index="${idx}" data-field="name" value="${this.escapeHtml(row.name || '')}" placeholder="Product Name"
-            style="width:100%; padding:8px 12px; background:#0f172a; border:1px solid ${cat === 'Display' ? '#7c3aed' : '#475569'}; color:#fff; border-radius:6px; font-size:14px;">
+            style="width:100%; padding:8px 10px; background:#0f172a; border:1px solid ${cat === 'Display' ? '#7c3aed' : '#475569'}; color:#fff; border-radius:6px; font-size:14px;">
         </td>
-        <td style="padding: 8px 10px;">
+        <td style="padding: 8px 8px;">
           ${isDisplay
-          ? `<div style="background:rgba(124,58,237,0.15); color:#a78bfa; border:1px solid #7c3aed; border-radius:6px; padding:8px 10px; font-size:13px; font-weight:700; text-align:center;">🖥️ Display</div>`
-          : `<div style="font-size:13px; font-weight:600; color:#94a3b8; padding:8px 10px; background:#0f172a; border:1px solid #475569; border-radius:6px; text-align:center;">Accessories</div>`
-        }
+      ? `<div style="background:rgba(124,58,237,0.15); color:#a78bfa; border:1px solid #7c3aed; border-radius:6px; padding:8px 8px; font-size:13px; font-weight:700; text-align:center;">🖥️ Display</div>`
+      : `<div style="font-size:13px; font-weight:600; color:#94a3b8; padding:8px 8px; background:#0f172a; border:1px solid #475569; border-radius:6px; text-align:center;">Accessories</div>`
+    }
         </td>
-        <td style="padding: 8px 10px;">
-          <input type="number" min="1" class="pur-row-input" data-index="${idx}" data-field="qty" value="${row.qty || ''}" placeholder="Qty"
-            style="width:100%; padding:8px 12px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:6px; font-size:14px; text-align:center; font-weight:600;">
+        <td style="padding: 8px 8px;">
+          <input type="number" min="1" class="pur-row-input" data-index="${idx}" data-field="qty" value="${this.escapeHtml(row.qty !== undefined && row.qty !== null ? String(row.qty) : '')}" placeholder="Qty"
+            style="width:100%; padding:8px 8px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:6px; font-size:14px; text-align:center; font-weight:600;">
         </td>
-        <td style="padding: 8px 10px;">
-          <input type="text" class="pur-row-input" data-index="${idx}" data-field="dPrice" value="${this.escapeHtml(row.dPrice !== undefined && row.dPrice !== null ? String(row.dPrice) : '')}" placeholder="Dist. Price (No./Code)"
-            style="width:100%; padding:8px 12px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:6px; font-size:14px;">
+        <td style="padding: 8px 8px;">
+          <input type="number" min="0" step="any" class="pur-row-input" data-index="${idx}" data-field="emptyQty" value="${this.escapeHtml(emptyRaw)}" placeholder="Empty"
+            style="width:100%; padding:8px 8px; background:#0f172a; border:1px solid #475569; color:#38bdf8; border-radius:6px; font-size:14px; text-align:center; font-weight:700;">
         </td>
-        <td style="padding: 8px 10px;">
-          <input type="number" step="0.01" min="0" class="pur-row-input" data-index="${idx}" data-field="cPrice" value="${row.cPrice || ''}" placeholder="₹ Cust. Price"
-            style="width:100%; padding:8px 12px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:6px; font-size:14px;">
+        <td style="padding: 8px 8px; text-align: center; font-weight: 800; color: #38bdf8; font-size: 15px;">
+          <span id="rowTally_${idx}" style="display:inline-block; min-width:36px; padding:6px 8px; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.3); border-radius:6px;">${tallyDisplay}</span>
         </td>
-        <td style="padding: 8px 10px; text-align: right; font-weight: 700; color: #34d399; font-size: 15px;">
+        <td style="padding: 8px 8px;">
+          <input type="text" class="pur-row-input" data-index="${idx}" data-field="dPrice" value="${this.escapeHtml(row.dPrice !== undefined && row.dPrice !== null ? String(row.dPrice) : '')}" placeholder="Optional (No./Code)"
+            style="width:100%; padding:8px 10px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:6px; font-size:14px;">
+        </td>
+        <td style="padding: 8px 8px;">
+          <input type="number" step="0.01" min="0" class="pur-row-input" data-index="${idx}" data-field="cPrice" value="${this.escapeHtml(cPrice)}" placeholder="₹ Cust. Price"
+            style="width:100%; padding:8px 10px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:6px; font-size:14px;">
+        </td>
+        <td style="padding: 8px 8px; text-align: right; font-weight: 700; color: #34d399; font-size: 15px;">
           <span id="itemTotal_${idx}">₹${(row.itemTotal || 0).toLocaleString('en-IN')}</span>
         </td>
-        <td style="padding: 8px 10px; text-align: center;">
+        <td style="padding: 8px 8px; text-align: center;">
           <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
             ${barVal ? `
               <div style="display:flex; gap:4px; justify-content:center; margin-bottom:2px;">
-                <button type="button" onclick="app.printDisplayStockLabelDirect('${barVal}', '${nameVal}', '${cPrice}')"
+                <button type="button" tabindex="-1" onclick="app.printDisplayStockLabelDirect('${barVal}', '${nameVal}', '${cPrice}')"
                   title="Print Browser Label"
                   style="background:#1e293b; color:#e2e8f0; border:1px solid #475569; border-radius:5px; padding:3px 8px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">
                   🏷️ Print
                 </button>
-                <button type="button" onclick="app.printDisplayStockTSCLabelDirect('${barVal}', '${nameVal}', '${cPrice}')"
+                <button type="button" tabindex="-1" onclick="app.printDisplayStockTSCLabelDirect('${barVal}', '${nameVal}', '${cPrice}')"
                   title="Print TSC Label"
                   style="background:#ea580c; color:#fff; border:none; border-radius:5px; padding:3px 8px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">
                   🖶 TSC
                 </button>
               </div>
             ` : ''}
-            <button data-action="delete-purchase-row" data-index="${idx}" style="background:transparent; border:none; color:#ef4444; cursor:pointer; font-size:16px;">🗑️</button>
+            <button type="button" tabindex="-1" data-action="delete-purchase-row" data-index="${idx}" style="background:transparent; border:none; color:#ef4444; cursor:pointer; font-size:16px;">🗑️</button>
           </div>
         </td>
+    `;
+}
+
+// Render Rows for Purchase Form
+renderPurchaseDraftTableRows() {
+  // Auto-generate barcodes for all rows that don't have one yet
+  const distributor = (this.distributors || []).find(d => String(d.distributorId) === String(this.selectedDistributorId));
+  const dname = distributor ? distributor.name : 'PUR';
+  this.purchaseDraftRows.forEach((row) => {
+    if (!row.barcode) {
+      row.barcode = this.getNextBarcodeForDistributor(dname);
+    }
+  });
+
+  return this.purchaseDraftRows.map((row, idx) => {
+    const cat = row.category || 'Accessories';
+    const isDisplay = (cat === 'Display');
+    return `
+      <tr data-row-id="${row.id}" style="border-bottom: 1px solid #334155; background: ${isDisplay ? 'rgba(124,58,237,0.08)' : 'transparent'};">
+        ${this._buildPurchaseRowCellsHTML(row, idx)}
       </tr>
     `}).join('');
-  }
+}
 
-  // Set category for a non-Display purchase row
-  setPurchaseRowCategory(idx, value) {
-    if (!this.purchaseDraftRows[idx]) return;
-    this.purchaseDraftRows[idx].category = value;
-    this.renderPage('admin-add-distributor-purchase');
-  }
+// Set category for a non-Display purchase row
+setPurchaseRowCategory(idx, value) {
+  if (!this.purchaseDraftRows[idx]) return;
+  this.purchaseDraftRows[idx].category = value;
+  this.savePurchaseDraftToStorage();
+  this.renderPage('admin-add-distributor-purchase');
+}
 
-  // Save a newly typed custom category for a purchase row
-  savePurchaseRowCustomCategory(idx) {
-    if (!this.purchaseDraftRows[idx]) return;
-    const val = (this.purchaseDraftRows[idx].customCatDraft || '').trim();
-    if (!val) return;
-    // Save to global custom categories list
-    if (!this.customCategories) this.customCategories = [];
-    if (!this.customCategories.includes(val)) {
-      this.customCategories.push(val);
-      localStorage.setItem('manjula_custom_categories', JSON.stringify(this.customCategories));
-    }
-    this.purchaseDraftRows[idx].category = val;
-    this.purchaseDraftRows[idx].showCustomCatInput = false;
-    this.purchaseDraftRows[idx].customCatDraft = '';
-    this.renderPage('admin-add-distributor-purchase');
+// Save a newly typed custom category for a purchase row
+savePurchaseRowCustomCategory(idx) {
+  if (!this.purchaseDraftRows[idx]) return;
+  const val = (this.purchaseDraftRows[idx].customCatDraft || '').trim();
+  if (!val) return;
+  // Save to global custom categories list
+  if (!this.customCategories) this.customCategories = [];
+  if (!this.customCategories.includes(val)) {
+    this.customCategories.push(val);
+    localStorage.setItem('manjula_custom_categories', JSON.stringify(this.customCategories));
   }
+  this.purchaseDraftRows[idx].category = val;
+  this.purchaseDraftRows[idx].showCustomCatInput = false;
+  this.purchaseDraftRows[idx].customCatDraft = '';
+  this.savePurchaseDraftToStorage();
+  this.renderPage('admin-add-distributor-purchase');
+}
 
   // Scan barcode for a specific purchase row
   // On mobile: opens camera scanner
   // On PC: focuses the barcode input field so USB scanner can type directly into it
   async scanBarcodeForPurchaseRow(idx) {
-    if (!this.purchaseDraftRows[idx]) return;
+  if (!this.purchaseDraftRows[idx]) return;
 
-    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
-    if (isMobile && typeof this.openMobileCameraBarcodeScanner === 'function') {
-      this.activeCameraContext = `purchase-row-${idx}`;
-      this.openMobileCameraBarcodeScanner(`purchase-row-${idx}`);
-      return;
-    }
-
-    // PC: focus the barcode input in the row so USB scanner types directly into it
-    // Find the barcode input for this row in the DOM
-    const rows = document.querySelectorAll('#distributorPurchaseTableBody tr');
-    if (rows[idx]) {
-      const barcodeInput = rows[idx].querySelector('.pur-row-input[data-field="barcode"]');
-      if (barcodeInput) {
-        barcodeInput.focus();
-        barcodeInput.select();
-        // Show a brief visual hint on the input
-        barcodeInput.style.border = '2px solid #4f46e5';
-        barcodeInput.style.boxShadow = '0 0 8px rgba(79,70,229,0.6)';
-        setTimeout(() => {
-          barcodeInput.style.border = '1px solid #16a34a';
-          barcodeInput.style.boxShadow = '';
-        }, 2000);
-      }
-    }
+  if (isMobile && typeof this.openMobileCameraBarcodeScanner === 'function') {
+    this.activeCameraContext = `purchase-row-${idx}`;
+    this.openMobileCameraBarcodeScanner(`purchase-row-${idx}`);
+    return;
   }
 
-  // Called by camera scanner result when context is purchase-row-N
-  _applyPurchaseRowScan(idx, code) {
-    if (!this.purchaseDraftRows[idx] || !code) return;
-    const q = code.trim().toLowerCase();
+  // PC: focus the barcode input in the row so USB scanner types directly into it
+  // Find the barcode input for this row in the DOM
+  const rows = document.querySelectorAll('#distributorPurchaseTableBody tr');
+  if (rows[idx]) {
+    const barcodeInput = rows[idx].querySelector('.pur-row-input[data-field="barcode"]');
+    if (barcodeInput) {
+      barcodeInput.focus();
+      barcodeInput.select();
+      // Show a brief visual hint on the input
+      barcodeInput.style.border = '2px solid #4f46e5';
+      barcodeInput.style.boxShadow = '0 0 8px rgba(79,70,229,0.6)';
+      setTimeout(() => {
+        barcodeInput.style.border = '1px solid #16a34a';
+        barcodeInput.style.boxShadow = '';
+      }, 2000);
+    }
+  }
+}
 
-    // Search all sources: display stock, spare parts, distributor products
-    let found = null;
+// Called by camera scanner result when context is purchase-row-N
+_applyPurchaseRowScan(idx, code) {
+  if (!this.purchaseDraftRows[idx] || !code) return;
+  const q = code.trim().toLowerCase();
 
-    for (const d of (this.displayStock || [])) {
-      if ((d.barcode || '').toLowerCase() === q || (d.displayId || '').toLowerCase() === q || (d.displayName || '').toLowerCase().includes(q)) {
-        found = { name: d.displayName, barcode: d.barcode || d.displayId };
+  // Search all sources: display stock, spare parts, distributor products
+  let found = null;
+
+  for (const d of (this.displayStock || [])) {
+    if ((d.barcode || '').toLowerCase() === q || (d.displayId || '').toLowerCase() === q || (d.displayName || '').toLowerCase().includes(q)) {
+      found = { name: d.displayName, barcode: d.barcode || d.displayId };
+      break;
+    }
+  }
+  if (!found) {
+    for (const s of (this.sparePartsStock || [])) {
+      if ((s.partId || '').toLowerCase() === q || (s.partName || '').toLowerCase().includes(q)) {
+        found = { name: s.partName, barcode: s.partId };
         break;
       }
     }
-    if (!found) {
-      for (const s of (this.sparePartsStock || [])) {
-        if ((s.partId || '').toLowerCase() === q || (s.partName || '').toLowerCase().includes(q)) {
-          found = { name: s.partName, barcode: s.partId };
-          break;
-        }
-      }
-    }
-    if (!found) {
-      for (const p of (this.distributorProducts || [])) {
-        if ((p.barcode || '').toLowerCase() === q || (p.productName || '').toLowerCase().includes(q)) {
-          found = { name: p.productName, barcode: p.barcode || '' };
-          break;
-        }
-      }
-    }
-
-    if (found) {
-      this.purchaseDraftRows[idx].name = found.name;
-      this.purchaseDraftRows[idx].barcode = found.barcode;
-    } else {
-      // Not in DB — just fill barcode field with scanned value
-      this.purchaseDraftRows[idx].barcode = code.trim();
-    }
-
-    this.renderPage('admin-add-distributor-purchase');
-    this.updatePurchaseSummaryDOM();
   }
+  if (!found) {
+    for (const p of (this.distributorProducts || [])) {
+      if ((p.barcode || '').toLowerCase() === q || (p.productName || '').toLowerCase().includes(q)) {
+        found = { name: p.productName, barcode: p.barcode || '' };
+        break;
+      }
+    }
+  }
+
+  if (found) {
+    this.purchaseDraftRows[idx].name = found.name;
+    this.purchaseDraftRows[idx].barcode = found.barcode;
+  } else {
+    // Not in DB — just fill barcode field with scanned value
+    this.purchaseDraftRows[idx].barcode = code.trim();
+  }
+
+  this.savePurchaseDraftToStorage();
+  this.renderPage('admin-add-distributor-purchase');
+  this.updatePurchaseSummaryDOM();
+}
 
   // Mark ALL current draft rows as Display category (one-click)
   async setAllRowsDisplay() {
-    // Set the global flag so ALL future auto-appended rows also become Display
-    this.allRowsDisplayMode = true;
+  // Set the global flag so ALL future auto-appended rows also become Display
+  this.allRowsDisplayMode = true;
 
-    // Sync all DOM input values back to purchaseDraftRows
-    const tbody = document.getElementById('distributorPurchaseTableBody');
-    if (tbody) {
-      tbody.querySelectorAll('.pur-row-input').forEach(input => {
-        const idx = parseInt(input.dataset.index);
-        const field = input.dataset.field;
-        if (!isNaN(idx) && field) {
-          if (!this.purchaseDraftRows[idx]) {
-            this.purchaseDraftRows[idx] = { id: Date.now() + idx, category: 'Accessories', name: '', barcode: '', qty: '', dPrice: '', oPrice: '', cPrice: '', itemTotal: 0 };
-          }
-          this.purchaseDraftRows[idx][field] = input.value;
+  // Sync all DOM input values back to purchaseDraftRows
+  const tbody = document.getElementById('distributorPurchaseTableBody');
+  if (tbody) {
+    tbody.querySelectorAll('.pur-row-input').forEach(input => {
+      const idx = parseInt(input.dataset.index);
+      const field = input.dataset.field;
+      if (!isNaN(idx) && field) {
+        if (!this.purchaseDraftRows[idx]) {
+          this.purchaseDraftRows[idx] = { id: Date.now() + idx, category: 'Accessories', name: '', barcode: '', qty: '', emptyQty: '', dPrice: '', oPrice: '', cPrice: '', itemTotal: 0 };
+        }
+        this.purchaseDraftRows[idx][field] = input.value;
+      }
+    });
+  }
+
+  // Fetch fresh display stock for accurate next barcode
+  try {
+    const res = await fetch(`${this.API_URL}/display-stock/next-barcode`);
+    if (res.ok) {
+      const data = await res.json();
+      let maxNum = data.maxNum || 0;
+
+      // Also consider rows already set to Display in this form
+      this.purchaseDraftRows.forEach(row => {
+        if (row.category === 'Display' && row.barcode) {
+          const m = row.barcode.match(/^MMW(\d+)$/i) || row.barcode.match(/^M(\d+)$/i);
+          if (m) { const n = parseInt(m[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
+        }
+      });
+
+      // Assign sequential MMW-barcodes to ALL rows that aren't already Display
+      this.purchaseDraftRows.forEach(row => {
+        if (row.category !== 'Display') {
+          maxNum++;
+          row.category = 'Display';
+          row.barcode = 'MMW' + String(maxNum).padStart(3, '0');
         }
       });
     }
+  } catch (e) {
+    this.purchaseDraftRows.forEach(row => { row.category = 'Display'; });
+  }
 
-    // Fetch fresh display stock for accurate next barcode
+  this.savePurchaseDraftToStorage();
+  this.renderPage('admin-add-distributor-purchase');
+}
+
+  // Mark ALL current draft rows as Spare Parts category (one-click)
+  async setAllRowsSpare() {
+  // Set spare mode flag; clear display mode
+  this.allRowsSpareMode = true;
+  this.allRowsDisplayMode = false;
+
+  // Sync all DOM input values back to purchaseDraftRows first
+  const tbody = document.getElementById('distributorPurchaseTableBody');
+  if (tbody) {
+    tbody.querySelectorAll('.pur-row-input').forEach(input => {
+      const idx = parseInt(input.dataset.index);
+      const field = input.dataset.field;
+      if (!isNaN(idx) && field) {
+        if (!this.purchaseDraftRows[idx]) {
+          this.purchaseDraftRows[idx] = { id: Date.now() + idx, category: 'Accessories', name: '', barcode: '', qty: '', emptyQty: '', dPrice: '', oPrice: '', cPrice: '', itemTotal: 0 };
+        }
+        this.purchaseDraftRows[idx][field] = input.value;
+      }
+    });
+  }
+
+  // Find max spare part ID from existing stock + current draft rows
+  let maxNum = 0;
+  (this.sparePartsStock || []).forEach(p => {
+    const num = parseInt(p.partId, 10);
+    if (!isNaN(num) && num > maxNum) maxNum = num;
+  });
+  this.purchaseDraftRows.forEach(row => {
+    if (row.category === 'Spare Parts' && row.barcode) {
+      const num = parseInt(row.barcode, 10);
+      if (!isNaN(num) && num > maxNum) maxNum = num;
+    }
+  });
+
+  // Assign sequential spare part IDs to all rows not already Spare Parts
+  this.purchaseDraftRows.forEach(row => {
+    if (row.category !== 'Spare Parts') {
+      maxNum++;
+      row.category = 'Spare Parts';
+      row.barcode = String(maxNum).padStart(4, '0');
+    }
+  });
+
+  this.savePurchaseDraftToStorage();
+  this.renderPage('admin-add-distributor-purchase');
+}
+
+// Auto-fill barcode when a display item is selected in purchase form
+_onPurchaseDisplaySelect(idx, selectEl) {
+  const selectedOption = selectEl.options[selectEl.selectedIndex];
+  const barcode = selectedOption?.dataset?.barcode || '';
+  const name = selectEl.value;
+
+  if (this.purchaseDraftRows[idx]) {
+    this.purchaseDraftRows[idx].name = name;
+    this.purchaseDraftRows[idx].barcode = barcode;
+  }
+
+  // Update barcode input in the same row
+  const tr = selectEl.closest('tr');
+  if (tr) {
+    const barcodeInput = tr.querySelector('.pur-row-input[data-field="barcode"]');
+    if (barcodeInput) {
+      barcodeInput.value = barcode;
+      barcodeInput.style.background = barcode ? '#0d2a1e' : '#0f172a';
+    }
+  }
+  this.savePurchaseDraftToStorage();
+  this.updatePurchaseSummaryDOM();
+}
+
+// Handle Input Changes on Purchase Entry Table
+handlePurchaseRowInput(target) {
+  const idx = parseInt(target.dataset.index);
+  const field = target.dataset.field;
+  if (isNaN(idx) || !this.purchaseDraftRows[idx]) return;
+
+  this.purchaseDraftRows[idx][field] = target.value;
+
+  // If category changed, re-render the whole row to update the border color hint
+  if (field === 'category') {
+    this.savePurchaseDraftToStorage();
+    this.renderPage('admin-add-distributor-purchase');
+    return;
+  }
+
+  // Recalculate row total using tallied qty (Qty × Empty when Empty is entered) × Customer Price
+  const qtyNum = parseInt(this.purchaseDraftRows[idx].qty) || 0;
+  const emptyRaw = this.purchaseDraftRows[idx].emptyQty !== undefined && this.purchaseDraftRows[idx].emptyQty !== null
+    ? String(this.purchaseDraftRows[idx].emptyQty).trim()
+    : '';
+  const effectiveQty = this.getPurchaseRowEffectiveQty(this.purchaseDraftRows[idx]);
+  const cPrice = parseFloat(this.purchaseDraftRows[idx].cPrice) || 0;
+  this.purchaseDraftRows[idx].itemTotal = effectiveQty * cPrice;
+
+  // Update row tally indicator (e.g. Qty 5 × Empty 2 => 10)
+  const tallyEl = document.getElementById(`rowTally_${idx}`);
+  if (tallyEl) {
+    tallyEl.textContent = qtyNum > 0 ? String(effectiveQty) : '—';
+  }
+
+  // Update item total span
+  const totalSpan = document.getElementById(`itemTotal_${idx}`);
+  if (totalSpan) {
+    totalSpan.textContent = `₹${this.purchaseDraftRows[idx].itemTotal.toLocaleString('en-IN')}`;
+  }
+
+  this.updatePurchaseSummaryDOM();
+
+  // Auto-expanding row logic: If typing into the last row and it has any text/value, append a new row
+  if (idx === this.purchaseDraftRows.length - 1 && target.value.trim() !== '') {
+    const dist = (this.distributors || []).find(d => String(d.distributorId) === String(this.selectedDistributorId));
+    let newBarcode, newCategory;
+    if (this.allRowsDisplayMode) {
+      newBarcode = this._generateNextDisplayBarcode();
+      newCategory = 'Display';
+    } else if (this.allRowsSpareMode) {
+      let maxNum = 0;
+      (this.sparePartsStock || []).forEach(p => { const n = parseInt(p.partId, 10); if (!isNaN(n) && n > maxNum) maxNum = n; });
+      this.purchaseDraftRows.forEach(r => { if (r.category === 'Spare Parts' && r.barcode) { const n = parseInt(r.barcode, 10); if (!isNaN(n) && n > maxNum) maxNum = n; } });
+      newBarcode = String(maxNum + 1).padStart(4, '0');
+      newCategory = 'Spare Parts';
+    } else {
+      newBarcode = this.getNextBarcodeForDistributor(dist ? dist.name : 'PUR');
+      newCategory = 'Accessories';
+    }
+    this.purchaseDraftRows.push({
+      id: Date.now() + Math.random(),
+      category: newCategory, name: '', barcode: newBarcode, qty: '', emptyQty: '', dPrice: '', oPrice: '', cPrice: '', itemTotal: 0
+    });
+    // Append row to DOM without replacing tbody innerHTML (so active input doesn't lose focus!)
+    const tbody = document.getElementById('distributorPurchaseTableBody');
+    if (tbody) {
+      const newIdx = this.purchaseDraftRows.length - 1;
+      const newRow = this.purchaseDraftRows[newIdx];
+      const tr = document.createElement('tr');
+      tr.setAttribute('data-row-id', newRow.id);
+      tr.style.borderBottom = '1px solid #334155';
+      tr.style.background = this.allRowsDisplayMode ? 'rgba(124,58,237,0.08)' : 'transparent';
+      tr.innerHTML = this._buildPurchaseRowCellsHTML(newRow, newIdx);
+      tbody.appendChild(tr);
+    }
+  }
+
+  this.savePurchaseDraftToStorage();
+}
+
+// Update Summary Totals in DOM
+updatePurchaseSummaryDOM() {
+  let validCount = 0;
+  let totalRawQty = 0;
+  let totalTally = 0;
+  let grandTotal = 0;
+
+  this.purchaseDraftRows.forEach(row => {
+    const rawQty = parseInt(row.qty) || 0;
+    const effectiveQty = this.getPurchaseRowEffectiveQty(row);
+    const cPrice = parseFloat(row.cPrice) || 0;
+    if (rawQty > 0) {
+      totalRawQty += rawQty;
+      totalTally += effectiveQty;
+    }
+    if (row.name && row.name.trim() !== '' && effectiveQty > 0) {
+      validCount++;
+    }
+    grandTotal += (effectiveQty * cPrice);
+  });
+
+  const totalProdEl = document.getElementById('purchaseTotalProducts');
+  const totalQtyEl = document.getElementById('purchaseTotalQuantity');
+  const totalTallyEl = document.getElementById('purchaseTotalTally');
+  const grandTotalEl = document.getElementById('purchaseGrandTotal');
+
+  if (totalProdEl) totalProdEl.textContent = validCount;
+  if (totalQtyEl) totalQtyEl.textContent = totalRawQty;
+  if (totalTallyEl) totalTallyEl.textContent = totalTally.toLocaleString('en-IN');
+  if (grandTotalEl) grandTotalEl.textContent = `₹${grandTotal.toLocaleString('en-IN')}`;
+}
+
+// Add Manual Row to Purchase Form
+addPurchaseRow() {
+  const dist = (this.distributors || []).find(d => String(d.distributorId) === String(this.selectedDistributorId));
+  const newBarcode = this.allRowsDisplayMode
+    ? this._generateNextDisplayBarcode()
+    : this.getNextBarcodeForDistributor(dist ? dist.name : 'PUR');
+  this.purchaseDraftRows.push({
+    id: Date.now() + Math.random(),
+    category: this.allRowsDisplayMode ? 'Display' : 'Accessories', name: '', barcode: newBarcode, qty: '', emptyQty: '', dPrice: '', oPrice: '', cPrice: '', itemTotal: 0
+  });
+  this.savePurchaseDraftToStorage();
+  this.renderPage('admin-add-distributor-purchase');
+}
+
+// Delete Row from Purchase Form (and remove from auto-save)
+deletePurchaseRow(idx) {
+  const tbody = document.getElementById('distributorPurchaseTableBody');
+  if (tbody) {
+    tbody.querySelectorAll('.pur-row-input').forEach(input => {
+      const i = parseInt(input.dataset.index);
+      const field = input.dataset.field;
+      if (!isNaN(i) && field && this.purchaseDraftRows[i]) {
+        this.purchaseDraftRows[i][field] = input.value;
+      }
+    });
+  }
+
+  if (this.purchaseDraftRows.length <= 1) {
+    const dist = (this.distributors || []).find(d => String(d.distributorId) === String(this.selectedDistributorId));
+    const freshBarcode = this.allRowsDisplayMode
+      ? this._generateNextDisplayBarcode()
+      : this.getNextBarcodeForDistributor(dist ? dist.name : 'PUR');
+    this.purchaseDraftRows = [{
+      id: Date.now() + Math.random(),
+      category: this.allRowsDisplayMode ? 'Display' : 'Accessories',
+      name: '', barcode: freshBarcode, qty: '', emptyQty: '', dPrice: '', oPrice: '', cPrice: '', itemTotal: 0
+    }];
+  } else {
+    this.purchaseDraftRows.splice(idx, 1);
+  }
+  this.savePurchaseDraftToStorage();
+  this.renderPage('admin-add-distributor-purchase');
+}
+
+  // Save Purchase Transaction
+  async saveDistributorPurchase() {
+  const distributor = this.distributors.find(d => String(d.distributorId) === String(this.selectedDistributorId));
+  if (!distributor) {
+    alert("Distributor not selected!");
+    return;
+  }
+
+  const dateInput = document.getElementById('purchaseEntryDate')?.value;
+
+  // Filter valid non-empty rows (using tallied Qty × Empty when Empty is entered)
+  const validItems = this.purchaseDraftRows.filter(r =>
+    r.name && r.name.trim() !== '' && this.getPurchaseRowEffectiveQty(r) > 0
+  ).map(r => {
+    let cat = (r.category || 'Other').trim();
+    // Never send internal sentinel values to the server
+    if (cat === '__custom__' || cat === '') cat = 'Other';
+    const effectiveQty = this.getPurchaseRowEffectiveQty(r);
+    const emptyRaw = r.emptyQty !== undefined && r.emptyQty !== null ? String(r.emptyQty).trim() : '';
+    const oPriceRaw = r.oPrice !== undefined && r.oPrice !== null ? String(r.oPrice).trim() : '';
+    return {
+      productName: r.name.trim(),
+      barcode: (r.barcode || '').trim(),
+      category: cat,
+      quantity: effectiveQty,
+      inputQty: parseInt(r.qty) || 0,
+      emptyQty: emptyRaw !== '' && !isNaN(parseFloat(emptyRaw)) ? parseFloat(emptyRaw) : null,
+      distributorPrice: (r.dPrice !== undefined && r.dPrice !== null) ? String(r.dPrice).trim() : '',
+      ownerPrice: oPriceRaw !== '' ? (parseFloat(oPriceRaw) || 0) : 0,
+      customerPrice: parseFloat(r.cPrice) || 0
+    };
+  });
+
+  if (validItems.length === 0) {
+    alert("Please enter at least one product with a valid Product Name and tallied Quantity > 0.");
+    return;
+  }
+
+  // Validate prices
+  for (const item of validItems) {
+    const distNum = item.distributorPrice !== '' && /^-?\d+(\.\d+)?$/.test(item.distributorPrice) ? Number(item.distributorPrice) : 0;
+    if (distNum < 0 || item.ownerPrice < 0 || item.customerPrice < 0) {
+      alert(`Prices cannot be negative for product: ${item.productName}`);
+      return;
+    }
+  }
+
+  // Check duplicate barcodes within same form if provided
+  const barcodesSeen = new Set();
+  for (const item of validItems) {
+    if (item.barcode) {
+      if (barcodesSeen.has(item.barcode)) {
+        alert(`Duplicate barcode detected in purchase entries: ${item.barcode}`);
+        return;
+      }
+      barcodesSeen.add(item.barcode);
+    }
+  }
+
+  try {
+    const response = await fetch(`${this.API_URL}/distributors/${distributor.distributorId}/purchases`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        purchaseDate: dateInput,
+        items: validItems
+      })
+    });
+
+    const result = await response.json();
+
+    if (response.ok && result.success) {
+      alert(`✅ Purchase Saved Successfully!\n\nBill Number: ${result.purchase.billNumber}\nTotal Items: ${result.purchase.totalProducts}\nGrand Total: ₹${result.purchase.totalAmount.toLocaleString('en-IN')}`);
+
+      // Auto-create Display Stock entries for Display-category items
+      const displayItems = validItems.filter(item => item.category === 'Display');
+      if (displayItems.length > 0) {
+        console.log(`📱 Auto-adding ${displayItems.length} Display item(s) to Display Stock...`);
+        // Reload latest display stock to get accurate max barcode
+        await this.loadDisplayStockFromStorage().catch(() => { });
+
+        for (const item of displayItems) {
+          try {
+            // Always compute the next barcode from the CURRENT Display Stock max at save time
+            // This ensures the barcode is always the last number in the list
+            let maxNum = 0;
+            (this.displayStock || []).forEach(d => {
+              const bc = (d.barcode || '').trim();
+              const did = (d.displayId || '').trim();
+              const mBc = bc.match(/^M(\d+)$/i);
+              if (mBc) { const n = parseInt(mBc[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
+              const mDid = did.match(/^DS-M(\d+)$/i) || bc.match(/^DS-M(\d+)$/i);
+              if (mDid) { const n = parseInt(mDid[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
+            });
+            const barcode = 'M' + String(maxNum + 1).padStart(3, '0');
+            const displayId = 'DS-' + barcode;
+
+            const stockData = {
+              displayName: item.productName,
+              displayId: displayId,
+              barcode: barcode,
+              stock: item.quantity,
+              ownerPrice: item.ownerPrice || null,
+              customerPrice: item.customerPrice || null,
+              price: item.customerPrice || item.ownerPrice || null,
+              history: [{ change: item.quantity, stockAfter: item.quantity, date: new Date().toLocaleDateString('en-IN'), note: `From purchase bill ${result.purchase.billNumber}` }]
+            };
+
+            const dsRes = await fetch(`${this.API_URL}/display-stock`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(stockData)
+            });
+
+            if (dsRes.ok) {
+              const saved = await dsRes.json();
+              if (!this.displayStock) this.displayStock = [];
+              this.displayStock.push(saved);
+              this.displayStock.sort((a, b) =>
+                (a.displayName || '').toLowerCase().localeCompare((b.displayName || '').toLowerCase())
+              );
+              console.log(`✅ Added to Display Stock: ${item.productName} (${barcode})`);
+            } else {
+              console.warn(`⚠️ Failed to add ${item.productName} to Display Stock`);
+            }
+          } catch (err) {
+            console.error(`❌ Error adding ${item.productName} to Display Stock:`, err);
+          }
+        }
+      }
+
+      // Clear draft rows & auto-save storage
+      this.clearPurchaseDraftStorage(distributor.distributorId);
+      this.purchaseEntryDate = null;
+      this.initPurchaseForm();
+
+      // Reload fresh data from storage
+      await Promise.all([
+        this.loadDistributorsFromStorage(),
+        this.loadDistributorProductsFromStorage(),
+        this.loadPurchaseBillsFromStorage()
+      ]);
+
+      // Route directly to View Bill
+      this.viewingBillNumber = result.purchase.billNumber;
+      await this.renderPage('admin-view-bill');
+    } else {
+      alert(result.error || "Failed to save purchase transaction.");
+    }
+  } catch (error) {
+    console.error('❌ Error saving purchase:', error);
+    alert("Network error. Failed to save purchase.");
+  }
+}
+
+  // Toggle Display category tick in purchase form row
+  async togglePurchaseRowDisplay(idx) {
+  // Sync DOM inputs first in case this row was dynamically appended
+  const tbody = document.getElementById('distributorPurchaseTableBody');
+  if (tbody) {
+    tbody.querySelectorAll('.pur-row-input').forEach(input => {
+      const i = parseInt(input.dataset.index);
+      const field = input.dataset.field;
+      if (!isNaN(i) && field) {
+        if (!this.purchaseDraftRows[i]) {
+          this.purchaseDraftRows[i] = { id: Date.now() + i, category: 'Accessories', name: '', barcode: '', qty: '', emptyQty: '', dPrice: '', oPrice: '', cPrice: '', itemTotal: 0 };
+        }
+        this.purchaseDraftRows[i][field] = input.value;
+      }
+    });
+  }
+  if (!this.purchaseDraftRows[idx]) return;
+  const current = this.purchaseDraftRows[idx].category || 'Accessories';
+  const isNowDisplay = (current !== 'Display');
+  this.purchaseDraftRows[idx].category = isNowDisplay ? 'Display' : 'Other';
+
+  if (isNowDisplay) {
     try {
+      // Fetch the authoritative next M-barcode directly from the server
       const res = await fetch(`${this.API_URL}/display-stock/next-barcode`);
       if (res.ok) {
         const data = await res.json();
         let maxNum = data.maxNum || 0;
 
-        // Also consider rows already set to Display in this form
-        this.purchaseDraftRows.forEach(row => {
-          if (row.category === 'Display' && row.barcode) {
-            const m = row.barcode.match(/^MMW(\d+)$/i) || row.barcode.match(/^M(\d+)$/i);
-            if (m) { const n = parseInt(m[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
+        // Also account for Display rows already ticked in THIS same form
+        this.purchaseDraftRows.forEach((row, i) => {
+          if (i !== idx && row.category === 'Display' && row.barcode) {
+            const m = row.barcode.match(/^M(\d+)$/i);
+            if (m) {
+              const n = parseInt(m[1], 10);
+              if (!isNaN(n) && n > maxNum) maxNum = n;
+            }
           }
         });
 
-        // Assign sequential MMW-barcodes to ALL rows that aren't already Display
-        this.purchaseDraftRows.forEach(row => {
-          if (row.category !== 'Display') {
-            maxNum++;
-            row.category = 'Display';
-            row.barcode = 'MMW' + String(maxNum).padStart(3, '0');
-          }
-        });
-      }
-    } catch (e) {
-      this.purchaseDraftRows.forEach(row => { row.category = 'Display'; });
-    }
-
-    this.renderPage('admin-add-distributor-purchase');
-  }
-
-  // Auto-fill barcode when a display item is selected in purchase form
-  _onPurchaseDisplaySelect(idx, selectEl) {
-    const selectedOption = selectEl.options[selectEl.selectedIndex];
-    const barcode = selectedOption?.dataset?.barcode || '';
-    const name = selectEl.value;
-
-    if (this.purchaseDraftRows[idx]) {
-      this.purchaseDraftRows[idx].name = name;
-      this.purchaseDraftRows[idx].barcode = barcode;
-    }
-
-    // Update barcode input in the same row
-    const tr = selectEl.closest('tr');
-    if (tr) {
-      const barcodeInput = tr.querySelector('.pur-row-input[data-field="barcode"]');
-      if (barcodeInput) {
-        barcodeInput.value = barcode;
-        barcodeInput.style.background = barcode ? '#0d2a1e' : '#0f172a';
-      }
-    }
-    this.updatePurchaseSummaryDOM();
-  }
-
-  // Handle Input Changes on Purchase Entry Table
-  handlePurchaseRowInput(target) {
-    const idx = parseInt(target.dataset.index);
-    const field = target.dataset.field;
-    if (isNaN(idx) || !this.purchaseDraftRows[idx]) return;
-
-    this.purchaseDraftRows[idx][field] = target.value;
-
-    // If category changed, re-render the whole row to update the border color hint
-    if (field === 'category') {
-      this.renderPage('admin-add-distributor-purchase');
-      return;
-    }
-
-    // Recalculate row total using customer price
-    const qty = parseInt(this.purchaseDraftRows[idx].qty) || 0;
-    const cPrice = parseFloat(this.purchaseDraftRows[idx].cPrice) || 0;
-    this.purchaseDraftRows[idx].itemTotal = qty * cPrice;
-
-    // Update item total span
-    const totalSpan = document.getElementById(`itemTotal_${idx}`);
-    if (totalSpan) {
-      totalSpan.textContent = `₹${this.purchaseDraftRows[idx].itemTotal.toLocaleString('en-IN')}`;
-    }
-
-    this.updatePurchaseSummaryDOM();
-
-    // Auto-expanding row logic: If typing into the last row and it has any text/value, append a new row
-    if (idx === this.purchaseDraftRows.length - 1 && target.value.trim() !== '') {
-      const dist = (this.distributors || []).find(d => String(d.distributorId) === String(this.selectedDistributorId));
-      const newBarcode = this.allRowsDisplayMode
-        ? this._generateNextDisplayBarcode()
-        : this.getNextBarcodeForDistributor(dist ? dist.name : 'PUR');
-      const newCategory = this.allRowsDisplayMode ? 'Display' : 'Accessories';
-      this.purchaseDraftRows.push({
-        id: Date.now() + Math.random(),
-        category: newCategory, name: '', barcode: newBarcode, qty: '', dPrice: '', oPrice: '', cPrice: '', itemTotal: 0
-      });
-      // Append row to DOM without replacing tbody innerHTML (so active input doesn't lose focus!)
-      const tbody = document.getElementById('distributorPurchaseTableBody');
-      if (tbody) {
-        const newIdx = this.purchaseDraftRows.length - 1;
-        const newRow = this.purchaseDraftRows[newIdx];
-        const tr = document.createElement('tr');
-        tr.setAttribute('data-row-id', newRow.id);
-        tr.style.borderBottom = '1px solid #334155';
-        // Use the same full row HTML as renderPurchaseDraftTableRows for consistency
-        tr.innerHTML = `
-          <td style="padding: 6px 8px; text-align: center; color: #64748b; font-weight: 600;">
-            <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
-              <span style="font-size:12px;">${newIdx + 1}</span>
-              <button type="button" onclick="app.scanBarcodeForPurchaseRow(${newIdx})"
-                title="Scan barcode to auto-fill this row"
-                style="background:#4f46e5; color:#fff; border:none; border-radius:5px; padding:3px 7px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">📷</button>
-            </div>
-          </td>
-          <td style="padding: 8px 10px; text-align: center;">
-            <button onclick="app.togglePurchaseRowDisplay(${newIdx})"
-              title="${this.allRowsDisplayMode ? 'Display (click to unset)' : 'Accessories (click to set as Display)'}"
-              style="width:36px; height:36px; border-radius:8px; border:2px solid ${this.allRowsDisplayMode ? '#7c3aed' : '#475569'}; background:${this.allRowsDisplayMode ? 'linear-gradient(135deg,#7c3aed,#5b21b6)' : '#0f172a'}; color:#fff; font-size:18px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">
-              ${this.allRowsDisplayMode ? '✅' : '⬜'}
-            </button>
-          </td>
-          <td style="padding: 8px 10px;">
-            <input type="text" class="pur-row-input" data-index="${newIdx}" data-field="barcode" value="${newRow.barcode || ''}" placeholder="Auto-generated"
-              style="width:100%; padding:8px 12px; background:#0d1f0d; border:1px solid #16a34a; color:#4ade80; border-radius:6px; font-size:13px; font-family:monospace; font-weight:700;">
-          </td>
-          <td style="padding: 8px 10px;">
-            <input type="text" class="pur-row-input" data-index="${newIdx}" data-field="name" value="" placeholder="Product Name"
-              style="width:100%; padding:8px 12px; background:#0f172a; border:1px solid ${this.allRowsDisplayMode ? '#7c3aed' : '#475569'}; color:#fff; border-radius:6px; font-size:14px;">
-          </td>
-          <td style="padding: 8px 10px;">
-            ${this.allRowsDisplayMode
-              ? `<div style="background:rgba(124,58,237,0.15); color:#a78bfa; border:1px solid #7c3aed; border-radius:6px; padding:8px 10px; font-size:13px; font-weight:700; text-align:center;">🖥️ Display</div>`
-              : `<div style="font-size:13px; font-weight:600; color:#94a3b8; padding:8px 10px; background:#0f172a; border:1px solid #475569; border-radius:6px; text-align:center;">Accessories</div>`
-            }
-          </td>
-          <td style="padding: 8px 10px;">
-            <input type="number" min="1" class="pur-row-input" data-index="${newIdx}" data-field="qty" value="" placeholder="Qty"
-              style="width:100%; padding:8px 12px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:6px; font-size:14px; text-align:center; font-weight:600;">
-          </td>
-          <td style="padding: 8px 10px;">
-            <input type="text" class="pur-row-input" data-index="${newIdx}" data-field="dPrice" value="" placeholder="Dist. Price (No./Code)"
-              style="width:100%; padding:8px 12px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:6px; font-size:14px;">
-          </td>
-          <td style="padding: 8px 10px;">
-            <input type="number" step="0.01" min="0" class="pur-row-input" data-index="${newIdx}" data-field="cPrice" value="" placeholder="₹ Cust. Price"
-              style="width:100%; padding:8px 12px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:6px; font-size:14px;">
-          </td>
-          <td style="padding: 8px 10px; text-align: right; font-weight: 700; color: #34d399; font-size: 15px;">
-            <span id="itemTotal_${newIdx}">₹0</span>
-          </td>
-          <td style="padding: 8px 10px; text-align: center;">
-            <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
-              <div style="display:flex; gap:4px; justify-content:center; margin-bottom:2px;">
-                <button type="button" onclick="app.printDisplayStockLabelDirect('${newRow.barcode}', '', '')"
-                  title="Print Browser Label"
-                  style="background:#1e293b; color:#e2e8f0; border:1px solid #475569; border-radius:5px; padding:3px 8px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">
-                  🏷️ Print
-                </button>
-                <button type="button" onclick="app.printDisplayStockTSCLabelDirect('${newRow.barcode}', '', '')"
-                  title="Print TSC Label"
-                  style="background:#ea580c; color:#fff; border:none; border-radius:5px; padding:3px 8px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">
-                  🖶 TSC
-                </button>
-              </div>
-              <button data-action="delete-purchase-row" data-index="${newIdx}" style="background:transparent; border:none; color:#ef4444; cursor:pointer; font-size:16px;">🗑️</button>
-            </div>
-          </td>
-        `;
-        tbody.appendChild(tr);
-      }
-    }
-  }
-
-  // Update Summary Totals in DOM
-  updatePurchaseSummaryDOM() {
-    let validCount = 0;
-    let totalQty = 0;
-    let grandTotal = 0;
-
-    this.purchaseDraftRows.forEach(row => {
-      const qty = parseInt(row.qty) || 0;
-      const cPrice = parseFloat(row.cPrice) || 0;
-      if (row.name && row.name.trim() !== '' && qty > 0) {
-        validCount++;
-        totalQty += qty;
-        grandTotal += (qty * cPrice);
-      }
-    });
-
-    const totalProdEl = document.getElementById('purchaseTotalProducts');
-    const totalQtyEl = document.getElementById('purchaseTotalQuantity');
-    const grandTotalEl = document.getElementById('purchaseGrandTotal');
-
-    if (totalProdEl) totalProdEl.textContent = validCount;
-    if (totalQtyEl) totalQtyEl.textContent = totalQty;
-    if (grandTotalEl) grandTotalEl.textContent = `₹${grandTotal.toLocaleString('en-IN')}`;
-  }
-
-  // Add Manual Row to Purchase Form
-  addPurchaseRow() {
-    this.purchaseDraftRows.push({
-      id: Date.now() + Math.random(),
-      category: 'Other', name: '', barcode: '', qty: '', dPrice: '', oPrice: '', cPrice: '', itemTotal: 0
-    });
-    this.renderPage('admin-add-distributor-purchase');
-  }
-
-  // Delete Row from Purchase Form
-  deletePurchaseRow(idx) {
-    if (this.purchaseDraftRows.length <= 1) {
-      alert("At least one row is required.");
-      return;
-    }
-    this.purchaseDraftRows.splice(idx, 1);
-    this.renderPage('admin-add-distributor-purchase');
-  }
-
-  // Save Purchase Transaction
-  async saveDistributorPurchase() {
-    const distributor = this.distributors.find(d => String(d.distributorId) === String(this.selectedDistributorId));
-    if (!distributor) {
-      alert("Distributor not selected!");
-      return;
-    }
-
-    const dateInput = document.getElementById('purchaseEntryDate')?.value;
-
-    // Filter valid non-empty rows
-    const validItems = this.purchaseDraftRows.filter(r =>
-      r.name && r.name.trim() !== '' && (parseInt(r.qty) || 0) > 0
-    ).map(r => {
-      let cat = (r.category || 'Other').trim();
-      // Never send internal sentinel values to the server
-      if (cat === '__custom__' || cat === '') cat = 'Other';
-      return {
-        productName: r.name.trim(),
-        barcode: (r.barcode || '').trim(),
-        category: cat,
-        quantity: parseInt(r.qty) || 0,
-        distributorPrice: (r.dPrice !== undefined && r.dPrice !== null) ? String(r.dPrice).trim() : '',
-        ownerPrice: parseFloat(r.oPrice) || 0,
-        customerPrice: parseFloat(r.cPrice) || 0
-      };
-    });
-
-    if (validItems.length === 0) {
-      alert("Please enter at least one product with a valid Product Name and Quantity > 0.");
-      return;
-    }
-
-    // Validate prices
-    for (const item of validItems) {
-      const distNum = item.distributorPrice !== '' && /^-?\d+(\.\d+)?$/.test(item.distributorPrice) ? Number(item.distributorPrice) : 0;
-      if (distNum < 0 || item.ownerPrice < 0 || item.customerPrice < 0) {
-        alert(`Prices cannot be negative for product: ${item.productName}`);
-        return;
-      }
-    }
-
-    // Check duplicate barcodes within same form if provided
-    const barcodesSeen = new Set();
-    for (const item of validItems) {
-      if (item.barcode) {
-        if (barcodesSeen.has(item.barcode)) {
-          alert(`Duplicate barcode detected in purchase entries: ${item.barcode}`);
-          return;
-        }
-        barcodesSeen.add(item.barcode);
-      }
-    }
-
-    try {
-      const response = await fetch(`${this.API_URL}/distributors/${distributor.distributorId}/purchases`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          purchaseDate: dateInput,
-          items: validItems
-        })
-      });
-
-      const result = await response.json();
-
-      if (response.ok && result.success) {
-        alert(`✅ Purchase Saved Successfully!\n\nBill Number: ${result.purchase.billNumber}\nTotal Items: ${result.purchase.totalProducts}\nGrand Total: ₹${result.purchase.totalAmount.toLocaleString('en-IN')}`);
-
-        // Auto-create Display Stock entries for Display-category items
-        const displayItems = validItems.filter(item => item.category === 'Display');
-        if (displayItems.length > 0) {
-          console.log(`📱 Auto-adding ${displayItems.length} Display item(s) to Display Stock...`);
-          // Reload latest display stock to get accurate max barcode
-          await this.loadDisplayStockFromStorage().catch(() => { });
-
-          for (const item of displayItems) {
-            try {
-              // Always compute the next barcode from the CURRENT Display Stock max at save time
-              // This ensures the barcode is always the last number in the list
-              let maxNum = 0;
-              (this.displayStock || []).forEach(d => {
-                const bc = (d.barcode || '').trim();
-                const did = (d.displayId || '').trim();
-                const mBc = bc.match(/^M(\d+)$/i);
-                if (mBc) { const n = parseInt(mBc[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
-                const mDid = did.match(/^DS-M(\d+)$/i) || bc.match(/^DS-M(\d+)$/i);
-                if (mDid) { const n = parseInt(mDid[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
-              });
-              const barcode = 'M' + String(maxNum + 1).padStart(3, '0');
-              const displayId = 'DS-' + barcode;
-
-              const stockData = {
-                displayName: item.productName,
-                displayId: displayId,
-                barcode: barcode,
-                stock: item.quantity,
-                ownerPrice: item.ownerPrice || null,
-                customerPrice: item.customerPrice || null,
-                price: item.customerPrice || item.ownerPrice || null,
-                history: [{ change: item.quantity, stockAfter: item.quantity, date: new Date().toLocaleDateString('en-IN'), note: `From purchase bill ${result.purchase.billNumber}` }]
-              };
-
-              const dsRes = await fetch(`${this.API_URL}/display-stock`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(stockData)
-              });
-
-              if (dsRes.ok) {
-                const saved = await dsRes.json();
-                if (!this.displayStock) this.displayStock = [];
-                this.displayStock.push(saved);
-                this.displayStock.sort((a, b) =>
-                  (a.displayName || '').toLowerCase().localeCompare((b.displayName || '').toLowerCase())
-                );
-                console.log(`✅ Added to Display Stock: ${item.productName} (${barcode})`);
-              } else {
-                console.warn(`⚠️ Failed to add ${item.productName} to Display Stock`);
-              }
-            } catch (err) {
-              console.error(`❌ Error adding ${item.productName} to Display Stock:`, err);
-            }
-          }
-        }
-
-        // Clear draft rows
-        this.initPurchaseForm();
-
-        // Reload fresh data from storage
-        await Promise.all([
-          this.loadDistributorsFromStorage(),
-          this.loadDistributorProductsFromStorage(),
-          this.loadPurchaseBillsFromStorage()
-        ]);
-
-        // Route directly to View Bill
-        this.viewingBillNumber = result.purchase.billNumber;
-        await this.renderPage('admin-view-bill');
+        this.purchaseDraftRows[idx].barcode = 'MMW' + String(maxNum + 1).padStart(3, '0');
+        console.log(`✅ Display barcode assigned: ${this.purchaseDraftRows[idx].barcode} (DB max was MMW${String(data.maxNum).padStart(3, '0')})`);
       } else {
-        alert(result.error || "Failed to save purchase transaction.");
-      }
-    } catch (error) {
-      console.error('❌ Error saving purchase:', error);
-      alert("Network error. Failed to save purchase.");
-    }
-  }
-
-  // Toggle Display category tick in purchase form row
-  async togglePurchaseRowDisplay(idx) {
-    // Sync DOM inputs first in case this row was dynamically appended
-    const tbody = document.getElementById('distributorPurchaseTableBody');
-    if (tbody) {
-      tbody.querySelectorAll('.pur-row-input').forEach(input => {
-        const i = parseInt(input.dataset.index);
-        const field = input.dataset.field;
-        if (!isNaN(i) && field) {
-          if (!this.purchaseDraftRows[i]) {
-            this.purchaseDraftRows[i] = { id: Date.now() + i, category: 'Accessories', name: '', barcode: '', qty: '', dPrice: '', oPrice: '', cPrice: '', itemTotal: 0 };
-          }
-          this.purchaseDraftRows[i][field] = input.value;
-        }
-      });
-    }
-    if (!this.purchaseDraftRows[idx]) return;
-    const current = this.purchaseDraftRows[idx].category || 'Accessories';
-    const isNowDisplay = (current !== 'Display');
-    this.purchaseDraftRows[idx].category = isNowDisplay ? 'Display' : 'Other';
-
-    if (isNowDisplay) {
-      try {
-        // Fetch the authoritative next M-barcode directly from the server
-        const res = await fetch(`${this.API_URL}/display-stock/next-barcode`);
-        if (res.ok) {
-          const data = await res.json();
-          let maxNum = data.maxNum || 0;
-
-          // Also account for Display rows already ticked in THIS same form
-          this.purchaseDraftRows.forEach((row, i) => {
-            if (i !== idx && row.category === 'Display' && row.barcode) {
-              const m = row.barcode.match(/^M(\d+)$/i);
-              if (m) {
-                const n = parseInt(m[1], 10);
-                if (!isNaN(n) && n > maxNum) maxNum = n;
-              }
-            }
-          });
-
-          this.purchaseDraftRows[idx].barcode = 'MMW' + String(maxNum + 1).padStart(3, '0');
-          console.log(`✅ Display barcode assigned: ${this.purchaseDraftRows[idx].barcode} (DB max was MMW${String(data.maxNum).padStart(3, '0')})`);
-        } else {
-          // Fallback: use in-memory scan if endpoint fails
-          this.purchaseDraftRows[idx].barcode = this._generateNextDisplayBarcode();
-        }
-      } catch (e) {
-        console.warn('Could not fetch next barcode from server:', e);
+        // Fallback: use in-memory scan if endpoint fails
         this.purchaseDraftRows[idx].barcode = this._generateNextDisplayBarcode();
       }
-    } else {
-      // Switching back to Accessories — reset barcode to distributor-prefix format
-      const dist = (this.distributors || []).find(d => String(d.distributorId) === String(this.selectedDistributorId));
-      this.purchaseDraftRows[idx].category = 'Accessories';
-      this.purchaseDraftRows[idx].barcode = this.getNextBarcodeForDistributor(dist ? dist.name : 'PUR');
+    } catch (e) {
+      console.warn('Could not fetch next barcode from server:', e);
+      this.purchaseDraftRows[idx].barcode = this._generateNextDisplayBarcode();
     }
-
-    this.renderPage('admin-add-distributor-purchase');
+  } else {
+    // Switching back to Accessories — reset barcode to distributor-prefix format
+    const dist = (this.distributors || []).find(d => String(d.distributorId) === String(this.selectedDistributorId));
+    this.purchaseDraftRows[idx].category = 'Accessories';
+    this.purchaseDraftRows[idx].barcode = this.getNextBarcodeForDistributor(dist ? dist.name : 'PUR');
   }
 
-  // ── Full Product of the Shop page ────────────────────────────────────────
-  renderFullProductPage() {
-    const search = (this._fullProductSearch || '').toLowerCase().trim();
+  this.savePurchaseDraftToStorage();
+  this.renderPage('admin-add-distributor-purchase');
+}
 
-    // Aggregate from ALL sources — deduplicated by barcode
-    const seen = new Set();
-    const rows = [];
+// ── Full Product of the Shop page ────────────────────────────────────────
+renderFullProductPage() {
+  const search = (this._fullProductSearch || '').toLowerCase().trim();
 
-    // sourceId = the collection-specific ID used by the delete API for that source
-    const addRow = (name, barcode, source, sourceId) => {
-      const key = (barcode || '').trim().toLowerCase();
-      const nameClean = (name || '').trim();
-      if (!nameClean) return;
-      const dedupKey = key || (nameClean.toLowerCase() + '::' + source);
-      if (seen.has(dedupKey)) return;
-      seen.add(dedupKey);
-      rows.push({ name: nameClean, barcode: (barcode || '').trim(), source, sourceId: sourceId || '' });
-    };
+  // Aggregate from ALL sources — deduplicated by barcode
+  const seen = new Set();
+  const rows = [];
 
-    // 1. Shop Products (manually added via this page)
-    (this.shopProducts || []).forEach(p => addRow(p.productName, p.barcode, 'Manual', p.shopProductId));
-    // 2. Display Stock
-    (this.displayStock || []).forEach(d => addRow(d.displayName, d.barcode || d.displayId, 'Display', d.stockItemId));
-    // 3. Spare Parts
-    (this.sparePartsStock || []).forEach(s => addRow(s.partName, s.partId, 'Spare', s.partItemId));
-    // 4. Distributor Products
-    (this.distributorProducts || []).forEach(p => addRow(p.productName, p.barcode, 'Purchase', p.distributorProductId));
-    // 5. Purchase bill line items (bills are immutable history — no delete from here)
-    (this.purchaseBills || []).forEach(bill => {
-      (bill.items || []).forEach(item => {
-        if ((item.category || '') === 'Display') return;
-        addRow(item.productName, item.barcode, 'Bill', '');
-      });
+  // sourceId = the collection-specific ID used by the delete API for that source
+  const addRow = (name, barcode, source, sourceId) => {
+    const key = (barcode || '').trim().toLowerCase();
+    const nameClean = (name || '').trim();
+    if (!nameClean) return;
+    const dedupKey = key || (nameClean.toLowerCase() + '::' + source);
+    if (seen.has(dedupKey)) return;
+    seen.add(dedupKey);
+    rows.push({ name: nameClean, barcode: (barcode || '').trim(), source, sourceId: sourceId || '' });
+  };
+
+  // 1. Shop Products (manually added via this page)
+  (this.shopProducts || []).forEach(p => addRow(p.productName, p.barcode, 'Manual', p.shopProductId));
+  // 2. Display Stock
+  (this.displayStock || []).forEach(d => addRow(d.displayName, d.barcode || d.displayId, 'Display', d.stockItemId));
+  // 3. Spare Parts
+  (this.sparePartsStock || []).forEach(s => addRow(s.partName, s.partId, 'Spare', s.partItemId));
+  // 4. Distributor Products
+  (this.distributorProducts || []).forEach(p => addRow(p.productName, p.barcode, 'Purchase', p.distributorProductId));
+  // 5. Purchase bill line items (bills are immutable history — no delete from here)
+  (this.purchaseBills || []).forEach(bill => {
+    (bill.items || []).forEach(item => {
+      if ((item.category || '') === 'Display') return;
+      addRow(item.productName, item.barcode, 'Bill', '');
     });
+  });
 
-    const filtered = rows.filter(r =>
-      !search ||
-      r.name.toLowerCase().includes(search) ||
-      r.barcode.toLowerCase().includes(search)
-    );
+  const filtered = rows.filter(r =>
+    !search ||
+    r.name.toLowerCase().includes(search) ||
+    r.barcode.toLowerCase().includes(search)
+  );
 
-    const highlight = this._fullProductHighlight || null;
-    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const highlight = this._fullProductHighlight || null;
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
-    return `
+  return `
       <div style="min-height:100vh; background:#0f172a; color:#f8fafc; padding-top:80px; padding-bottom:40px;">
         <div style="max-width:960px; margin:0 auto; padding:0 16px;">
 
@@ -11106,16 +11382,16 @@ class OwnerPortalApp {
                       ${search ? `No products matching "<strong style="color:#f8fafc;">${this.escapeHtml(search)}</strong>"` : 'No products found.'}
                     </td></tr>
                   ` : filtered.map((r, i) => {
-      const isHighlighted = highlight && r.barcode && r.barcode === highlight.barcode;
-      const rowBg = isHighlighted ? 'rgba(16,185,129,0.1)' : (i % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)');
-      const srcColor = r.source === 'Manual' ? '#f59e0b' : r.source === 'Display' ? '#a78bfa' : r.source === 'Spare' ? '#34d399' : '#38bdf8';
-      const canDelete = r.source !== 'Bill' && r.sourceId;
-      const deleteBtn = canDelete
-        ? `<button type="button" onclick="app.deleteFullProductRow('${this.escapeHtml(r.source)}','${this.escapeHtml(r.sourceId)}','${this.escapeHtml(r.name)}')"
+    const isHighlighted = highlight && r.barcode && r.barcode === highlight.barcode;
+    const rowBg = isHighlighted ? 'rgba(16,185,129,0.1)' : (i % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)');
+    const srcColor = r.source === 'Manual' ? '#f59e0b' : r.source === 'Display' ? '#a78bfa' : r.source === 'Spare' ? '#34d399' : '#38bdf8';
+    const canDelete = r.source !== 'Bill' && r.sourceId;
+    const deleteBtn = canDelete
+      ? `<button type="button" onclick="app.deleteFullProductRow('${this.escapeHtml(r.source)}','${this.escapeHtml(r.sourceId)}','${this.escapeHtml(r.name)}')"
              title="Delete this product"
              style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:5px 10px; font-size:12px; font-weight:700; cursor:pointer; line-height:1;">🗑️</button>`
-        : `<span title="Bill line items cannot be deleted individually" style="color:#475569; font-size:11px;">—</span>`;
-      return `
+      : `<span title="Bill line items cannot be deleted individually" style="color:#475569; font-size:11px;">—</span>`;
+    return `
                       <tr style="background:${rowBg}; border-bottom:1px solid #1e293b;" id="fp-row-${i}">
                         <td style="padding:10px 16px; color:#64748b;">${i + 1}</td>
                         <td style="padding:10px 16px; font-weight:600; color:#f8fafc;">${this.escapeHtml(r.name)}</td>
@@ -11123,7 +11399,7 @@ class OwnerPortalApp {
                         <td style="padding:10px 16px;"><span style="background:rgba(255,255,255,0.06); color:${srcColor}; font-size:11px; font-weight:700; padding:2px 7px; border-radius:4px;">${r.source}</span></td>
                         <td style="padding:10px 16px; text-align:center;">${deleteBtn}</td>
                       </tr>`;
-    }).join('')}
+  }).join('')}
                 </tbody>
               </table>
             </div>
@@ -11135,165 +11411,165 @@ class OwnerPortalApp {
         </div>
       </div>
     `;
-  }
+}
 
-  _fullProductScanEnter() {
-    const q = (this._fullProductSearch || '').trim().toLowerCase();
-    if (!q) return;
+_fullProductScanEnter() {
+  const q = (this._fullProductSearch || '').trim().toLowerCase();
+  if (!q) return;
 
-    let found = null;
+  let found = null;
 
-    // Search all sources by barcode (exact first) then name
-    const sources = [
-      ...(this.shopProducts || []).map(p => ({ name: p.productName, barcode: p.barcode, source: 'Manual' })),
-      ...(this.displayStock || []).map(d => ({ name: d.displayName, barcode: d.barcode || d.displayId, source: 'Display' })),
-      ...(this.sparePartsStock || []).map(s => ({ name: s.partName, barcode: s.partId, source: 'Spare' })),
-      ...(this.distributorProducts || []).map(p => ({ name: p.productName, barcode: p.barcode, source: 'Purchase' })),
-    ];
+  // Search all sources by barcode (exact first) then name
+  const sources = [
+    ...(this.shopProducts || []).map(p => ({ name: p.productName, barcode: p.barcode, source: 'Manual' })),
+    ...(this.displayStock || []).map(d => ({ name: d.displayName, barcode: d.barcode || d.displayId, source: 'Display' })),
+    ...(this.sparePartsStock || []).map(s => ({ name: s.partName, barcode: s.partId, source: 'Spare' })),
+    ...(this.distributorProducts || []).map(p => ({ name: p.productName, barcode: p.barcode, source: 'Purchase' })),
+  ];
 
-    // Exact barcode match first
-    found = sources.find(s => (s.barcode || '').toLowerCase() === q);
-    // Then name contains
-    if (!found) found = sources.find(s => (s.name || '').toLowerCase().includes(q));
+  // Exact barcode match first
+  found = sources.find(s => (s.barcode || '').toLowerCase() === q);
+  // Then name contains
+  if (!found) found = sources.find(s => (s.name || '').toLowerCase().includes(q));
 
-    this._fullProductHighlight = found || null;
-    this._fullProductNotFound = found ? null : (this._fullProductSearch || '').trim();
-    this.renderPage('admin-full-products');
+  this._fullProductHighlight = found || null;
+  this._fullProductNotFound = found ? null : (this._fullProductSearch || '').trim();
+  this.renderPage('admin-full-products');
 
-    if (found) {
-      setTimeout(() => {
-        const rows = document.querySelectorAll('#fullProductTable tbody tr');
-        for (const row of rows) {
-          if ((row.children[2]?.textContent?.trim() || '') === found.barcode) {
-            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            break;
-          }
+  if (found) {
+    setTimeout(() => {
+      const rows = document.querySelectorAll('#fullProductTable tbody tr');
+      for (const row of rows) {
+        if ((row.children[2]?.textContent?.trim() || '') === found.barcode) {
+          row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          break;
         }
-        // Re-focus scan input
-        const inp = document.getElementById('fullProductScanInput');
-        if (inp) { inp.focus(); inp.select(); }
-      }, 100);
-    }
+      }
+      // Re-focus scan input
+      const inp = document.getElementById('fullProductScanInput');
+      if (inp) { inp.focus(); inp.select(); }
+    }, 100);
   }
+}
 
   async saveNewShopProduct() {
-    const name = document.getElementById('newShopProductName')?.value?.trim();
-    const barcode = document.getElementById('newShopProductBarcode')?.value?.trim();
-    if (!name || !barcode) { alert('Please enter both Product Name and Barcode.'); return; }
+  const name = document.getElementById('newShopProductName')?.value?.trim();
+  const barcode = document.getElementById('newShopProductBarcode')?.value?.trim();
+  if (!name || !barcode) { alert('Please enter both Product Name and Barcode.'); return; }
 
-    try {
-      const res = await fetch(`${this.API_URL}/shop-products`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productName: name, barcode })
-      });
-      const data = await res.json();
-      if (res.ok) {
-        if (!this.shopProducts) this.shopProducts = [];
-        this.shopProducts.unshift(data.item);
-        alert(`✅ Saved: ${name} (${barcode})`);
-        this.renderPage('admin-full-products');
-      } else if (res.status === 409) {
-        alert(`⚠️ Barcode "${barcode}" already exists as: ${data.existing?.productName}`);
-      } else {
-        alert('❌ Failed: ' + (data.error || 'Unknown error'));
-      }
-    } catch (e) {
-      alert('❌ Network error: ' + e.message);
+  try {
+    const res = await fetch(`${this.API_URL}/shop-products`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ productName: name, barcode })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      if (!this.shopProducts) this.shopProducts = [];
+      this.shopProducts.unshift(data.item);
+      alert(`✅ Saved: ${name} (${barcode})`);
+      this.renderPage('admin-full-products');
+    } else if (res.status === 409) {
+      alert(`⚠️ Barcode "${barcode}" already exists as: ${data.existing?.productName}`);
+    } else {
+      alert('❌ Failed: ' + (data.error || 'Unknown error'));
     }
+  } catch (e) {
+    alert('❌ Network error: ' + e.message);
   }
+}
 
   async deleteFullProductRow(source, sourceId, name) {
-    if (!confirm(`🗑️ Delete "${name}" from ${source}?\n\nThis will permanently remove it from the database.`)) return;
+  if (!confirm(`🗑️ Delete "${name}" from ${source}?\n\nThis will permanently remove it from the database.`)) return;
 
-    const apiMap = {
-      'Manual':   `${this.API_URL}/shop-products/${encodeURIComponent(sourceId)}`,
-      'Display':  `${this.API_URL}/display-stock/${encodeURIComponent(sourceId)}`,
-      'Spare':    `${this.API_URL}/spare-parts/${encodeURIComponent(sourceId)}`,
-      'Purchase': `${this.API_URL}/distributor-products/${encodeURIComponent(sourceId)}`
-    };
+  const apiMap = {
+    'Manual': `${this.API_URL}/shop-products/${encodeURIComponent(sourceId)}`,
+    'Display': `${this.API_URL}/display-stock/${encodeURIComponent(sourceId)}`,
+    'Spare': `${this.API_URL}/spare-parts/${encodeURIComponent(sourceId)}`,
+    'Purchase': `${this.API_URL}/distributor-products/${encodeURIComponent(sourceId)}`
+  };
 
-    const url = apiMap[source];
-    if (!url) { alert('⚠️ Cannot delete this type of entry from here.'); return; }
+  const url = apiMap[source];
+  if (!url) { alert('⚠️ Cannot delete this type of entry from here.'); return; }
 
-    try {
-      const res = await fetch(url, { method: 'DELETE' });
-      if (res.ok) {
-        if (source === 'Manual')   this.shopProducts        = (this.shopProducts        || []).filter(p => p.shopProductId        !== sourceId);
-        if (source === 'Display')  this.displayStock        = (this.displayStock         || []).filter(d => d.stockItemId          !== sourceId);
-        if (source === 'Spare')    this.sparePartsStock     = (this.sparePartsStock      || []).filter(s => s.partItemId           !== sourceId);
-        if (source === 'Purchase') this.distributorProducts = (this.distributorProducts  || []).filter(p => p.distributorProductId !== sourceId);
-        this.renderPage('admin-full-products');
-      } else {
-        const data = await res.json().catch(() => ({}));
-        alert('❌ Failed to delete: ' + (data.error || 'Server error'));
-      }
-    } catch (e) {
-      alert('❌ Network error: ' + e.message);
+  try {
+    const res = await fetch(url, { method: 'DELETE' });
+    if (res.ok) {
+      if (source === 'Manual') this.shopProducts = (this.shopProducts || []).filter(p => p.shopProductId !== sourceId);
+      if (source === 'Display') this.displayStock = (this.displayStock || []).filter(d => d.stockItemId !== sourceId);
+      if (source === 'Spare') this.sparePartsStock = (this.sparePartsStock || []).filter(s => s.partItemId !== sourceId);
+      if (source === 'Purchase') this.distributorProducts = (this.distributorProducts || []).filter(p => p.distributorProductId !== sourceId);
+      this.renderPage('admin-full-products');
+    } else {
+      const data = await res.json().catch(() => ({}));
+      alert('❌ Failed to delete: ' + (data.error || 'Server error'));
     }
+  } catch (e) {
+    alert('❌ Network error: ' + e.message);
   }
+}
 
   async deleteShopProduct(barcode) {
-    // Legacy wrapper — find Manual entry by barcode and delegate
-    const item = (this.shopProducts || []).find(p => (p.barcode || '').trim() === (barcode || '').trim());
-    if (!item) { alert('⚠️ Entry not found.'); return; }
-    await this.deleteFullProductRow('Manual', item.shopProductId, item.productName);
-  }
+  // Legacy wrapper — find Manual entry by barcode and delegate
+  const item = (this.shopProducts || []).find(p => (p.barcode || '').trim() === (barcode || '').trim());
+  if (!item) { alert('⚠️ Entry not found.'); return; }
+  await this.deleteFullProductRow('Manual', item.shopProductId, item.productName);
+}
 
-  // Owner Products Page — all products from all purchase bills
-  renderOwnerProductsPage() {
-    // Collect every line item from every purchase bill — EXCLUDE Display items (they go to Display Stock)
-    const allItems = [];
-    (this.purchaseBills || []).forEach(bill => {
-      (bill.items || []).forEach(item => {
-        if ((item.category || 'Other') === 'Display') return; // Display items → Display Stock, not here
-        const qty = Number(item.quantity) || 0;
-        const cPrice = Number(item.customerPrice) || 0;
-        const bc = (item.barcode || '').trim();
-        allItems.push({
-          billNumber: bill.billNumber,
-          distributorName: bill.distributorName || '',
-          distributorMobile: bill.distributorMobile || '',
-          purchaseDate: bill.purchaseDate || '',
-          distributorProductId: item.distributorProductId || '',
-          posId: item.distributorProductId || bc || item.productName || '',
-          productName: item.productName || '',
-          barcode: bc,
-          category: item.category || 'Other',
-          quantity: qty,
-          distributorPrice: item.distributorPrice ?? '',
-          ownerPrice: Number(item.ownerPrice) || 0,
-          customerPrice: cPrice,
-          itemTotal: qty * cPrice
-        });
+// Owner Products Page — all products from all purchase bills
+renderOwnerProductsPage() {
+  // Collect every line item from every purchase bill — EXCLUDE Display items (they go to Display Stock)
+  const allItems = [];
+  (this.purchaseBills || []).forEach(bill => {
+    (bill.items || []).forEach(item => {
+      if ((item.category || 'Other') === 'Display') return; // Display items → Display Stock, not here
+      const qty = Number(item.quantity) || 0;
+      const cPrice = Number(item.customerPrice) || 0;
+      const bc = (item.barcode || '').trim();
+      allItems.push({
+        billNumber: bill.billNumber,
+        distributorName: bill.distributorName || '',
+        distributorMobile: bill.distributorMobile || '',
+        purchaseDate: bill.purchaseDate || '',
+        distributorProductId: item.distributorProductId || '',
+        posId: item.distributorProductId || bc || item.productName || '',
+        productName: item.productName || '',
+        barcode: bc,
+        category: item.category || 'Other',
+        quantity: qty,
+        distributorPrice: item.distributorPrice ?? '',
+        ownerPrice: Number(item.ownerPrice) || 0,
+        customerPrice: cPrice,
+        itemTotal: qty * cPrice
       });
     });
+  });
 
-    const search = (this.ownerProductsSearch || '').toLowerCase();
-    const catFilter = this.ownerProductsCatFilter || 'all';
-    const distFilter = this.ownerProductsDistFilter || 'all';
+  const search = (this.ownerProductsSearch || '').toLowerCase();
+  const catFilter = this.ownerProductsCatFilter || 'all';
+  const distFilter = this.ownerProductsDistFilter || 'all';
 
-    let filtered = allItems;
-    if (search) {
-      filtered = filtered.filter(i =>
-        i.productName.toLowerCase().includes(search) ||
-        i.barcode.toLowerCase().includes(search) ||
-        i.billNumber.toLowerCase().includes(search) ||
-        i.distributorName.toLowerCase().includes(search)
-      );
-    }
-    if (catFilter !== 'all') {
-      filtered = filtered.filter(i => i.category === catFilter);
-    }
-    if (distFilter !== 'all') {
-      filtered = filtered.filter(i => i.distributorName === distFilter);
-    }
+  let filtered = allItems;
+  if (search) {
+    filtered = filtered.filter(i =>
+      i.productName.toLowerCase().includes(search) ||
+      i.barcode.toLowerCase().includes(search) ||
+      i.billNumber.toLowerCase().includes(search) ||
+      i.distributorName.toLowerCase().includes(search)
+    );
+  }
+  if (catFilter !== 'all') {
+    filtered = filtered.filter(i => i.category === catFilter);
+  }
+  if (distFilter !== 'all') {
+    filtered = filtered.filter(i => i.distributorName === distFilter);
+  }
 
-    const uniqueDistributors = [...new Set(allItems.map(i => i.distributorName).filter(Boolean))];
-    const grandTotal = filtered.reduce((s, i) => s + i.itemTotal, 0);
-    const totalQty = filtered.reduce((s, i) => s + i.quantity, 0);
+  const uniqueDistributors = [...new Set(allItems.map(i => i.distributorName).filter(Boolean))];
+  const grandTotal = filtered.reduce((s, i) => s + i.itemTotal, 0);
+  const totalQty = filtered.reduce((s, i) => s + i.quantity, 0);
 
-    return `
+  return `
       <div style="min-height: 100vh; background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); color: #0f172a; padding-top: 96px; padding-bottom: 80px;">
         <div class="container" style="max-width: 1400px; margin: 0 auto; padding: 0 20px;">
 
@@ -11387,9 +11663,9 @@ class OwnerPortalApp {
                       </td>
                     </tr>
                   ` : filtered.map((item, idx) => {
-      const isDisplay = item.category === 'Display';
-      const rowBg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
-      return `
+    const isDisplay = item.category === 'Display';
+    const rowBg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
+    return `
                     <tr style="border-bottom: 1px solid #e2e8f0; background: ${rowBg};" onmouseover="this.style.background='#eff6ff'" onmouseout="this.style.background='${rowBg}'">
                       <td style="padding: 12px 16px; text-align: center; color: #94a3b8; font-weight: 600;">${idx + 1}</td>
                       <td style="padding: 12px 16px; font-weight: 700; color: #0f172a;">${this.escapeHtml(item.productName)}</td>
@@ -11433,39 +11709,39 @@ class OwnerPortalApp {
         </div>
       </div>
     `;
-  }
+}
 
-  exportOwnerProductsPDF() {
-    // Build the same data as renderOwnerProductsPage
-    const allItems = [];
-    (this.purchaseBills || []).forEach(bill => {
-      (bill.items || []).forEach(item => {
-        if ((item.category || 'Other') === 'Display') return;
-        const qty = Number(item.quantity) || 0;
-        const cPrice = Number(item.customerPrice) || 0;
-        const oPrice = Number(item.ownerPrice) || 0;
-        allItems.push({
-          billNumber: bill.billNumber,
-          distributorName: bill.distributorName || '-',
-          purchaseDate: bill.purchaseDate || '-',
-          productName: item.productName || '-',
-          barcode: (item.barcode || '').trim() || '-',
-          category: item.category || 'Other',
-          quantity: qty,
-          distributorPrice: item.distributorPrice != null ? '₹' + Number(item.distributorPrice).toLocaleString('en-IN') : '-',
-          ownerPrice: oPrice,
-          customerPrice: cPrice,
-          itemTotal: qty * cPrice
-        });
+exportOwnerProductsPDF() {
+  // Build the same data as renderOwnerProductsPage
+  const allItems = [];
+  (this.purchaseBills || []).forEach(bill => {
+    (bill.items || []).forEach(item => {
+      if ((item.category || 'Other') === 'Display') return;
+      const qty = Number(item.quantity) || 0;
+      const cPrice = Number(item.customerPrice) || 0;
+      const oPrice = Number(item.ownerPrice) || 0;
+      allItems.push({
+        billNumber: bill.billNumber,
+        distributorName: bill.distributorName || '-',
+        purchaseDate: bill.purchaseDate || '-',
+        productName: item.productName || '-',
+        barcode: (item.barcode || '').trim() || '-',
+        category: item.category || 'Other',
+        quantity: qty,
+        distributorPrice: item.distributorPrice != null ? '₹' + Number(item.distributorPrice).toLocaleString('en-IN') : '-',
+        ownerPrice: oPrice,
+        customerPrice: cPrice,
+        itemTotal: qty * cPrice
       });
     });
+  });
 
-    const grandTotal = allItems.reduce((s, i) => s + i.itemTotal, 0);
-    const totalQty = allItems.reduce((s, i) => s + i.quantity, 0);
-    const totalOwnerValue = allItems.reduce((s, i) => s + (i.ownerPrice * i.quantity), 0);
+  const grandTotal = allItems.reduce((s, i) => s + i.itemTotal, 0);
+  const totalQty = allItems.reduce((s, i) => s + i.quantity, 0);
+  const totalOwnerValue = allItems.reduce((s, i) => s + (i.ownerPrice * i.quantity), 0);
 
-    const win = window.open('', '_blank', 'width=1200,height=800');
-    const rows = allItems.map((item, i) => `
+  const win = window.open('', '_blank', 'width=1200,height=800');
+  const rows = allItems.map((item, i) => `
       <tr style="background:${i % 2 === 0 ? '#fff' : '#f9fafb'}">
         <td style="text-align:center;">${i + 1}</td>
         <td><strong>${item.productName}</strong></td>
@@ -11481,7 +11757,7 @@ class OwnerPortalApp {
         <td style="color:#64748b;font-size:12px;">${item.purchaseDate}</td>
       </tr>`).join('');
 
-    win.document.write(`<!DOCTYPE html><html><head><title>Owner Products Report</title>
+  win.document.write(`<!DOCTYPE html><html><head><title>Owner Products Report</title>
     <style>
       body{font-family:Arial,sans-serif;padding:20px;color:#111;}
       h2{color:#dc2626;margin-bottom:4px;}
@@ -11523,29 +11799,29 @@ class OwnerPortalApp {
     </table>
     <br><button onclick="window.print()" style="padding:10px 24px;background:#dc2626;color:#fff;border:none;border-radius:6px;font-size:14px;cursor:pointer;">🖨️ Print / Save as PDF</button>
     </body></html>`);
-    win.document.close();
+  win.document.close();
+}
+
+// 4. Distributor Products Inventory Page (Completely Separate Inventory)
+renderDistributorProductsPage() {
+  const search = (this.distributorProductsSearch || "").toLowerCase();
+  const distFilter = this.distributorProductsFilterDistributor || "all";
+
+  let filtered = this.distributorProducts;
+
+  if (search) {
+    filtered = filtered.filter(p =>
+      (p.productName && p.productName.toLowerCase().includes(search)) ||
+      (p.barcode && p.barcode.toLowerCase().includes(search)) ||
+      (p.distributorName && p.distributorName.toLowerCase().includes(search))
+    );
   }
 
-  // 4. Distributor Products Inventory Page (Completely Separate Inventory)
-  renderDistributorProductsPage() {
-    const search = (this.distributorProductsSearch || "").toLowerCase();
-    const distFilter = this.distributorProductsFilterDistributor || "all";
+  if (distFilter !== "all") {
+    filtered = filtered.filter(p => String(p.distributorId) === String(distFilter));
+  }
 
-    let filtered = this.distributorProducts;
-
-    if (search) {
-      filtered = filtered.filter(p =>
-        (p.productName && p.productName.toLowerCase().includes(search)) ||
-        (p.barcode && p.barcode.toLowerCase().includes(search)) ||
-        (p.distributorName && p.distributorName.toLowerCase().includes(search))
-      );
-    }
-
-    if (distFilter !== "all") {
-      filtered = filtered.filter(p => String(p.distributorId) === String(distFilter));
-    }
-
-    return `
+  return `
       <div style="min-height: 100vh; background-color: #0f172a; color: #f8fafc; padding-top: 96px; padding-bottom: 80px;">
         <div class="container" style="max-width: 1400px; margin: 0 auto; padding: 0 20px;">
           
@@ -11623,33 +11899,33 @@ class OwnerPortalApp {
         </div>
       </div>
     `;
+}
+
+// 5. Global Purchase Bills Page
+renderPurchaseBillsPage() {
+  const search = (this.purchaseBillsSearch || "").toLowerCase();
+  const monthFilter = this.purchaseBillsFilterMonth || "all";
+  const yearFilter = this.purchaseBillsFilterYear || "all";
+
+  let filtered = this.purchaseBills;
+
+  if (search) {
+    filtered = filtered.filter(b =>
+      b.billNumber.toLowerCase().includes(search) ||
+      (b.distributorName && b.distributorName.toLowerCase().includes(search)) ||
+      (b.distributorMobile && b.distributorMobile.includes(search)) ||
+      (b.items && b.items.some(it => it.productName.toLowerCase().includes(search) || (it.barcode && it.barcode.toLowerCase().includes(search))))
+    );
   }
 
-  // 5. Global Purchase Bills Page
-  renderPurchaseBillsPage() {
-    const search = (this.purchaseBillsSearch || "").toLowerCase();
-    const monthFilter = this.purchaseBillsFilterMonth || "all";
-    const yearFilter = this.purchaseBillsFilterYear || "all";
+  if (monthFilter !== "all") {
+    filtered = filtered.filter(b => b.month === monthFilter);
+  }
+  if (yearFilter !== "all") {
+    filtered = filtered.filter(b => String(b.year) === String(yearFilter));
+  }
 
-    let filtered = this.purchaseBills;
-
-    if (search) {
-      filtered = filtered.filter(b =>
-        b.billNumber.toLowerCase().includes(search) ||
-        (b.distributorName && b.distributorName.toLowerCase().includes(search)) ||
-        (b.distributorMobile && b.distributorMobile.includes(search)) ||
-        (b.items && b.items.some(it => it.productName.toLowerCase().includes(search) || (it.barcode && it.barcode.toLowerCase().includes(search))))
-      );
-    }
-
-    if (monthFilter !== "all") {
-      filtered = filtered.filter(b => b.month === monthFilter);
-    }
-    if (yearFilter !== "all") {
-      filtered = filtered.filter(b => String(b.year) === String(yearFilter));
-    }
-
-    return `
+  return `
       <div style="min-height: 100vh; background-color: #f8fafc; color: #0f172a; padding-top: 96px; padding-bottom: 80px;">
         <div class="container" style="max-width: 1400px; margin: 0 auto; padding: 0 20px;">
           
@@ -11754,22 +12030,22 @@ class OwnerPortalApp {
         </div>
       </div>
     `;
-  }
+}
 
-  // 6. View Purchase Bill Modal / Printable Page
-  renderViewBillPage() {
-    const bill = this.purchaseBills.find(b => String(b.billNumber) === String(this.viewingBillNumber) || String(b.purchaseId) === String(this.viewingBillNumber));
+// 6. View Purchase Bill Modal / Printable Page
+renderViewBillPage() {
+  const bill = this.purchaseBills.find(b => String(b.billNumber) === String(this.viewingBillNumber) || String(b.purchaseId) === String(this.viewingBillNumber));
 
-    if (!bill) {
-      return `
+  if (!bill) {
+    return `
         <div style="min-height: 100vh; background-color: #f8fafc; color: #0f172a; padding-top: 96px; text-align: center;">
           <h2>Bill not found</h2>
           <button class="btn btn-primary" data-page="admin-purchase-bills">← Back to Purchase Bills</button>
         </div>
       `;
-    }
+  }
 
-    return `
+  return `
       <div style="min-height: 100vh; background-color: #f8fafc; color: #0f172a; padding-top: 96px; padding-bottom: 80px;">
         <div class="container" style="max-width: 950px; margin: 0 auto; padding: 0 20px;">
           
@@ -11874,62 +12150,62 @@ class OwnerPortalApp {
         </div>
       </div>
     `;
-  }
+}
 
-  // Edit Purchase Bill Form Methods
-  initEditPurchaseForm() {
-    const bill = (this.purchaseBills || []).find(b => String(b.billNumber) === String(this.editingBillNumber));
-    if (!bill) return;
+// Edit Purchase Bill Form Methods
+initEditPurchaseForm() {
+  const bill = (this.purchaseBills || []).find(b => String(b.billNumber) === String(this.editingBillNumber));
+  if (!bill) return;
 
-    this.editPurchaseDistributorId = bill.distributorId;
-    this.editPurchaseDate = bill.purchaseDate;
-    this.editPurchaseInvoiceNo = bill.invoiceNumber || '';
-    this.editPurchaseRows = bill.items.map((it, idx) => {
-      const qty = parseInt(it.quantity) || 0;
-      const cPrice = parseFloat(it.customerPrice) || 0;
-      return {
-        id: Date.now() + idx,
-        name: it.productName,
-        barcode: it.barcode || '',
-        qty: qty,
-        dPrice: it.distributorPrice !== undefined && it.distributorPrice !== null ? it.distributorPrice : '',
-        oPrice: it.ownerPrice || 0,
-        cPrice: cPrice,
-        itemTotal: qty * cPrice
-      };
-    });
-  }
+  this.editPurchaseDistributorId = bill.distributorId;
+  this.editPurchaseDate = bill.purchaseDate;
+  this.editPurchaseInvoiceNo = bill.invoiceNumber || '';
+  this.editPurchaseRows = bill.items.map((it, idx) => {
+    const qty = parseInt(it.quantity) || 0;
+    const cPrice = parseFloat(it.customerPrice) || 0;
+    return {
+      id: Date.now() + idx,
+      name: it.productName,
+      barcode: it.barcode || '',
+      qty: qty,
+      dPrice: it.distributorPrice !== undefined && it.distributorPrice !== null ? it.distributorPrice : '',
+      oPrice: it.ownerPrice || 0,
+      cPrice: cPrice,
+      itemTotal: qty * cPrice
+    };
+  });
+}
 
-  renderEditDistributorPurchasePage() {
-    const bill = (this.purchaseBills || []).find(b => String(b.billNumber) === String(this.editingBillNumber));
-    if (!bill) {
-      return `
+renderEditDistributorPurchasePage() {
+  const bill = (this.purchaseBills || []).find(b => String(b.billNumber) === String(this.editingBillNumber));
+  if (!bill) {
+    return `
         <div style="min-height: 100vh; background-color: #f8fafc; color: #0f172a; padding-top: 96px; text-align: center;">
           <h2>Purchase bill not found</h2>
           <button class="btn btn-primary" data-page="admin-purchase-bills">← Back to Purchase Bills</button>
         </div>
       `;
+  }
+
+  if (!this.editPurchaseRows) {
+    this.initEditPurchaseForm();
+  }
+
+  let editValidCount = 0;
+  let editTotalQty = 0;
+  let editGrandTotal = 0;
+  (this.editPurchaseRows || []).forEach(r => {
+    const qty = parseInt(r.qty) || 0;
+    const cPrice = parseFloat(r.cPrice) || 0;
+    r.itemTotal = qty * cPrice;
+    if (r.name && r.name.trim() !== '' && qty > 0) {
+      editValidCount++;
+      editTotalQty += qty;
+      editGrandTotal += r.itemTotal;
     }
+  });
 
-    if (!this.editPurchaseRows) {
-      this.initEditPurchaseForm();
-    }
-
-    let editValidCount = 0;
-    let editTotalQty = 0;
-    let editGrandTotal = 0;
-    (this.editPurchaseRows || []).forEach(r => {
-      const qty = parseInt(r.qty) || 0;
-      const cPrice = parseFloat(r.cPrice) || 0;
-      r.itemTotal = qty * cPrice;
-      if (r.name && r.name.trim() !== '' && qty > 0) {
-        editValidCount++;
-        editTotalQty += qty;
-        editGrandTotal += r.itemTotal;
-      }
-    });
-
-    return `
+  return `
       <div style="min-height: 100vh; background-color: #f8fafc; color: #0f172a; padding-top: 96px; padding-bottom: 80px;">
         <div class="container" style="max-width: 1400px; margin: 0 auto; padding: 0 20px;">
           
@@ -12016,10 +12292,10 @@ class OwnerPortalApp {
         </div>
       </div>
     `;
-  }
+}
 
-  renderEditPurchaseDraftTableRows() {
-    return (this.editPurchaseRows || []).map((row, idx) => `
+renderEditPurchaseDraftTableRows() {
+  return (this.editPurchaseRows || []).map((row, idx) => `
       <tr style="border-bottom: 1px solid #f1f5f9;">
         <td style="padding: 10px 14px; text-align: center; color: #64748b; font-weight: 600;">${idx + 1}</td>
         <td style="padding: 8px 10px;">
@@ -12054,375 +12330,375 @@ class OwnerPortalApp {
         </td>
       </tr>
     `).join('');
+}
+
+addEditPurchaseRow() {
+  if (!this.editPurchaseRows) this.editPurchaseRows = [];
+  this.editPurchaseRows.push({
+    id: Date.now(),
+    name: '',
+    barcode: '',
+    qty: 1,
+    dPrice: 0,
+    oPrice: 0,
+    cPrice: 0,
+    itemTotal: 0
+  });
+  this.renderPage('admin-edit-distributor-purchase');
+}
+
+deleteEditPurchaseRow(idx) {
+  if (!this.editPurchaseRows || !this.editPurchaseRows[idx]) return;
+  this.editPurchaseRows.splice(idx, 1);
+  this.renderPage('admin-edit-distributor-purchase');
+}
+
+handleEditPurchaseRowInput(target) {
+  const idx = parseInt(target.dataset.index);
+  const field = target.dataset.field;
+  if (isNaN(idx) || !this.editPurchaseRows[idx]) return;
+
+  this.editPurchaseRows[idx][field] = target.value;
+
+  const qty = parseInt(this.editPurchaseRows[idx].qty) || 0;
+  const cPrice = parseFloat(this.editPurchaseRows[idx].cPrice) || 0;
+  this.editPurchaseRows[idx].itemTotal = qty * cPrice;
+
+  const totalSpan = document.getElementById(`editItemTotal_${idx}`);
+  if (totalSpan) {
+    totalSpan.textContent = `₹${this.editPurchaseRows[idx].itemTotal.toLocaleString('en-IN')}`;
   }
+  this.updateEditPurchaseSummaryDOM();
+}
 
-  addEditPurchaseRow() {
-    if (!this.editPurchaseRows) this.editPurchaseRows = [];
-    this.editPurchaseRows.push({
-      id: Date.now(),
-      name: '',
-      barcode: '',
-      qty: 1,
-      dPrice: 0,
-      oPrice: 0,
-      cPrice: 0,
-      itemTotal: 0
-    });
-    this.renderPage('admin-edit-distributor-purchase');
-  }
-
-  deleteEditPurchaseRow(idx) {
-    if (!this.editPurchaseRows || !this.editPurchaseRows[idx]) return;
-    this.editPurchaseRows.splice(idx, 1);
-    this.renderPage('admin-edit-distributor-purchase');
-  }
-
-  handleEditPurchaseRowInput(target) {
-    const idx = parseInt(target.dataset.index);
-    const field = target.dataset.field;
-    if (isNaN(idx) || !this.editPurchaseRows[idx]) return;
-
-    this.editPurchaseRows[idx][field] = target.value;
-
-    const qty = parseInt(this.editPurchaseRows[idx].qty) || 0;
-    const cPrice = parseFloat(this.editPurchaseRows[idx].cPrice) || 0;
-    this.editPurchaseRows[idx].itemTotal = qty * cPrice;
-
-    const totalSpan = document.getElementById(`editItemTotal_${idx}`);
-    if (totalSpan) {
-      totalSpan.textContent = `₹${this.editPurchaseRows[idx].itemTotal.toLocaleString('en-IN')}`;
+updateEditPurchaseSummaryDOM() {
+  let validCount = 0;
+  let totalQty = 0;
+  let grandTotal = 0;
+  (this.editPurchaseRows || []).forEach(row => {
+    const qty = parseInt(row.qty) || 0;
+    const cPrice = parseFloat(row.cPrice) || 0;
+    if (row.name && row.name.trim() !== '' && qty > 0) {
+      validCount++;
+      totalQty += qty;
+      grandTotal += (qty * cPrice);
     }
-    this.updateEditPurchaseSummaryDOM();
-  }
-
-  updateEditPurchaseSummaryDOM() {
-    let validCount = 0;
-    let totalQty = 0;
-    let grandTotal = 0;
-    (this.editPurchaseRows || []).forEach(row => {
-      const qty = parseInt(row.qty) || 0;
-      const cPrice = parseFloat(row.cPrice) || 0;
-      if (row.name && row.name.trim() !== '' && qty > 0) {
-        validCount++;
-        totalQty += qty;
-        grandTotal += (qty * cPrice);
-      }
-    });
-    const prodEl = document.getElementById('editPurchaseTotalProducts');
-    const qtyEl = document.getElementById('editPurchaseTotalQuantity');
-    const grandEl = document.getElementById('editPurchaseGrandTotal');
-    if (prodEl) prodEl.textContent = validCount;
-    if (qtyEl) qtyEl.textContent = totalQty;
-    if (grandEl) grandEl.textContent = `₹${grandTotal.toLocaleString('en-IN')}`;
-  }
+  });
+  const prodEl = document.getElementById('editPurchaseTotalProducts');
+  const qtyEl = document.getElementById('editPurchaseTotalQuantity');
+  const grandEl = document.getElementById('editPurchaseGrandTotal');
+  if (prodEl) prodEl.textContent = validCount;
+  if (qtyEl) qtyEl.textContent = totalQty;
+  if (grandEl) grandEl.textContent = `₹${grandTotal.toLocaleString('en-IN')}`;
+}
 
   async saveEditDistributorPurchase() {
-    if (!this.editPurchaseRows || this.editPurchaseRows.length === 0) {
-      alert('Please include at least one product row in the purchase bill.');
+  if (!this.editPurchaseRows || this.editPurchaseRows.length === 0) {
+    alert('Please include at least one product row in the purchase bill.');
+    return;
+  }
+
+  const items = [];
+  for (const r of this.editPurchaseRows) {
+    const productName = (r.name || '').trim();
+    const qty = parseInt(r.qty);
+    const distributorPrice = (r.dPrice !== undefined && r.dPrice !== null) ? String(r.dPrice).trim() : '';
+    const distNum = distributorPrice !== '' && /^-?\d+(\.\d+)?$/.test(distributorPrice) ? Number(distributorPrice) : 0;
+    const cPrice = parseFloat(r.cPrice) || 0;
+    if (!productName || isNaN(qty) || qty <= 0 || distNum < 0) {
+      alert('Please fill out Product Name and Qty (>0) for all rows, without negative prices.');
       return;
     }
-
-    const items = [];
-    for (const r of this.editPurchaseRows) {
-      const productName = (r.name || '').trim();
-      const qty = parseInt(r.qty);
-      const distributorPrice = (r.dPrice !== undefined && r.dPrice !== null) ? String(r.dPrice).trim() : '';
-      const distNum = distributorPrice !== '' && /^-?\d+(\.\d+)?$/.test(distributorPrice) ? Number(distributorPrice) : 0;
-      const cPrice = parseFloat(r.cPrice) || 0;
-      if (!productName || isNaN(qty) || qty <= 0 || distNum < 0) {
-        alert('Please fill out Product Name and Qty (>0) for all rows, without negative prices.');
-        return;
-      }
-      items.push({
-        productName,
-        barcode: (r.barcode || '').trim(),
-        quantity: qty,
-        distributorPrice,
-        ownerPrice: parseFloat(r.oPrice) || 0,
-        customerPrice: cPrice,
-        itemTotal: qty * cPrice
-      });
-    }
-
-    const payload = {
-      distributorId: this.editPurchaseDistributorId,
-      purchaseDate: this.editPurchaseDate || new Date().toLocaleDateString('en-IN'),
-      invoiceNumber: this.editPurchaseInvoiceNo || '',
-      items
-    };
-
-    try {
-      const response = await fetch(`${this.API_URL}/purchase-bills/${this.editingBillNumber}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-
-      const result = await response.json();
-
-      if (response.ok && result.success) {
-        alert(`✅ Purchase Bill ${this.editingBillNumber} updated successfully!`);
-        await Promise.all([
-          this.loadDistributorsFromStorage(),
-          this.loadDistributorProductsFromStorage(),
-          this.loadPurchaseBillsFromStorage()
-        ]);
-        this.renderPage('admin-purchase-bills');
-      } else {
-        alert(result.error || 'Failed to save bill edits.');
-      }
-    } catch (err) {
-      console.error('❌ Error updating bill:', err);
-      alert('Network error while saving bill edits.');
-    }
+    items.push({
+      productName,
+      barcode: (r.barcode || '').trim(),
+      quantity: qty,
+      distributorPrice,
+      ownerPrice: parseFloat(r.oPrice) || 0,
+      customerPrice: cPrice,
+      itemTotal: qty * cPrice
+    });
   }
+
+  const payload = {
+    distributorId: this.editPurchaseDistributorId,
+    purchaseDate: this.editPurchaseDate || new Date().toLocaleDateString('en-IN'),
+    invoiceNumber: this.editPurchaseInvoiceNo || '',
+    items
+  };
+
+  try {
+    const response = await fetch(`${this.API_URL}/purchase-bills/${this.editingBillNumber}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    const result = await response.json();
+
+    if (response.ok && result.success) {
+      alert(`✅ Purchase Bill ${this.editingBillNumber} updated successfully!`);
+      await Promise.all([
+        this.loadDistributorsFromStorage(),
+        this.loadDistributorProductsFromStorage(),
+        this.loadPurchaseBillsFromStorage()
+      ]);
+      this.renderPage('admin-purchase-bills');
+    } else {
+      alert(result.error || 'Failed to save bill edits.');
+    }
+  } catch (err) {
+    console.error('❌ Error updating bill:', err);
+    alert('Network error while saving bill edits.');
+  }
+}
 
   async confirmDeletePurchaseBill(billNumber) {
-    if (!confirm(`⚠️ Are you sure you want to DELETE Purchase Bill "${billNumber}"?\n\nThis will revert distributor stock and update purchase records.`)) {
-      return;
-    }
+  if (!confirm(`⚠️ Are you sure you want to DELETE Purchase Bill "${billNumber}"?\n\nThis will revert distributor stock and update purchase records.`)) {
+    return;
+  }
 
-    try {
-      const response = await fetch(`${this.API_URL}/purchase-bills/${billNumber}`, {
-        method: 'DELETE'
+  try {
+    const response = await fetch(`${this.API_URL}/purchase-bills/${billNumber}`, {
+      method: 'DELETE'
+    });
+
+    const result = await response.json();
+
+    if (response.ok && result.success) {
+      alert(`✅ Purchase Bill ${billNumber} deleted successfully!`);
+      await Promise.all([
+        this.loadDistributorsFromStorage(),
+        this.loadDistributorProductsFromStorage(),
+        this.loadPurchaseBillsFromStorage()
+      ]);
+      this.renderPage('admin-purchase-bills');
+    } else {
+      alert(result.error || 'Failed to delete purchase bill.');
+    }
+  } catch (err) {
+    console.error('❌ Error deleting bill:', err);
+    alert('Network error while deleting purchase bill.');
+  }
+}
+
+getBillCustomerTotal(bill) {
+  return (bill?.items || []).reduce((s, it) => s + ((Number(it.quantity) || 0) * (Number(it.customerPrice) || 0)), 0);
+}
+
+formatDistributorPrice(val) {
+  if (val === null || val === undefined) return '—';
+  const s = String(val).trim();
+  if (!s) return '—';
+  if (/^-?\d+(\.\d+)?$/.test(s) && !/^0\d/.test(s)) {
+    return `₹${Number(s).toLocaleString('en-IN')}`;
+  }
+  return this.escapeHtml(s);
+}
+
+getOwnerProductsCatalog() {
+  const seen = new Map();
+  const distProds = this.distributorProducts || [];
+  const findDistProd = (item) => {
+    const dpId = (item.distributorProductId || '').trim();
+    const bc = (item.barcode || '').trim().toLowerCase();
+    const nm = (item.productName || '').trim().toLowerCase();
+    if (dpId) {
+      const byId = distProds.find(p => String(p.distributorProductId) === dpId);
+      if (byId) return byId;
+    }
+    if (bc) {
+      const byBc = distProds.find(p => (p.barcode || '').trim().toLowerCase() === bc);
+      if (byBc) return byBc;
+    }
+    if (nm) {
+      return distProds.find(p => (p.productName || '').trim().toLowerCase() === nm);
+    }
+    return null;
+  };
+
+  (this.purchaseBills || []).forEach(bill => {
+    (bill.items || []).forEach(item => {
+      if ((item.category || '').trim().toLowerCase() === 'display') return;
+      const bc = (item.barcode || '').trim();
+      const name = (item.productName || '').trim();
+      if (!name && !bc) return;
+      const dedupKey = bc ? `bc:${bc.toLowerCase()}` : `name:${name.toLowerCase()}`;
+      const qty = Number(item.quantity) || 0;
+      const matchedDist = findDistProd(item);
+
+      if (seen.has(dedupKey)) {
+        const existing = seen.get(dedupKey);
+        if (!matchedDist) existing.stock += qty;
+        return;
+      }
+
+      const itemId = matchedDist?.distributorProductId || item.distributorProductId || bc || name;
+      const liveStock = matchedDist ? Number(matchedDist.currentStock ?? 0) : qty;
+      const livePrice = Number(matchedDist?.customerPrice ?? item.customerPrice) || 0;
+
+      seen.set(dedupKey, {
+        type: 'owner',
+        typeName: 'Owner Product',
+        typeBadgeBg: '#ecfdf5',
+        typeBadgeColor: '#059669',
+        id: itemId,
+        distributorProductId: matchedDist?.distributorProductId || item.distributorProductId || '',
+        barcode: bc,
+        name: name || 'Unnamed',
+        category: item.category || 'Accessories',
+        price: livePrice,
+        stock: liveStock
       });
+    });
+  });
 
-      const result = await response.json();
+  return Array.from(seen.values());
+}
 
-      if (response.ok && result.success) {
-        alert(`✅ Purchase Bill ${billNumber} deleted successfully!`);
-        await Promise.all([
-          this.loadDistributorsFromStorage(),
-          this.loadDistributorProductsFromStorage(),
-          this.loadPurchaseBillsFromStorage()
-        ]);
-        this.renderPage('admin-purchase-bills');
-      } else {
-        alert(result.error || 'Failed to delete purchase bill.');
-      }
-    } catch (err) {
-      console.error('❌ Error deleting bill:', err);
-      alert('Network error while deleting purchase bill.');
-    }
+// POS Billing System (Combined Products, Display Stock, Spare Parts, Owner Products)
+renderPOSPage() {
+  const search = (this.posSearch || '').toLowerCase().trim();
+  const activeTab = this.posTabFilter || 'all';
+  const ownerCatalog = this.getOwnerProductsCatalog();
+
+  let catalog = [];
+
+  if (activeTab === 'all' || activeTab === 'product') {
+    (this.products || []).forEach(p => {
+      const pId = p.productId || p.id || (p._id ? String(p._id) : '');
+      catalog.push({
+        type: 'product',
+        typeName: 'Product',
+        typeBadgeBg: '#dbeafe',
+        typeBadgeColor: '#1d4ed8',
+        id: pId,
+        productId: p.productId || '',
+        name: p.name || p.productName || 'Unnamed Product',
+        barcode: p.barcode || p.sku || '',
+        category: p.category || '',
+        price: Number(p.price || p.customerPrice) || 0,
+        stock: Number(p.quantity ?? p.stock) || 0
+      });
+    });
   }
 
-  getBillCustomerTotal(bill) {
-    return (bill?.items || []).reduce((s, it) => s + ((Number(it.quantity) || 0) * (Number(it.customerPrice) || 0)), 0);
+  if (activeTab === 'all' || activeTab === 'display') {
+    (this.displayStock || []).forEach(d => {
+      const dId = d.stockItemId || d.id || (d._id ? String(d._id) : '');
+      catalog.push({
+        type: 'display',
+        typeName: 'Display',
+        typeBadgeBg: '#fef3c7',
+        typeBadgeColor: '#d97706',
+        id: dId,
+        displayId: d.displayId || '',
+        name: d.displayName || 'Unnamed Display',
+        barcode: d.barcode || '',
+        price: Number(d.customerPrice || d.price) || 0,
+        stock: Number(d.stock) || 0
+      });
+    });
   }
 
-  formatDistributorPrice(val) {
-    if (val === null || val === undefined) return '—';
-    const s = String(val).trim();
-    if (!s) return '—';
-    if (/^-?\d+(\.\d+)?$/.test(s) && !/^0\d/.test(s)) {
-      return `₹${Number(s).toLocaleString('en-IN')}`;
-    }
-    return this.escapeHtml(s);
+  if (activeTab === 'all' || activeTab === 'spare') {
+    (this.sparePartsStock || []).forEach(s => {
+      const sId = s.partItemId || s.id || (s._id ? String(s._id) : '');
+      catalog.push({
+        type: 'spare',
+        typeName: 'Spare Part',
+        typeBadgeBg: '#f3e8ff',
+        typeBadgeColor: '#7e22ce',
+        id: sId,
+        partId: s.partId || '',
+        name: s.partName || 'Unnamed Spare',
+        barcode: s.barcode || '',
+        price: Number(s.customerPrice || s.price) || 0,
+        stock: Number(s.stock) || 0
+      });
+    });
   }
 
-  getOwnerProductsCatalog() {
-    const seen = new Map();
-    const distProds = this.distributorProducts || [];
-    const findDistProd = (item) => {
-      const dpId = (item.distributorProductId || '').trim();
-      const bc = (item.barcode || '').trim().toLowerCase();
-      const nm = (item.productName || '').trim().toLowerCase();
-      if (dpId) {
-        const byId = distProds.find(p => String(p.distributorProductId) === dpId);
-        if (byId) return byId;
-      }
-      if (bc) {
-        const byBc = distProds.find(p => (p.barcode || '').trim().toLowerCase() === bc);
-        if (byBc) return byBc;
-      }
-      if (nm) {
-        return distProds.find(p => (p.productName || '').trim().toLowerCase() === nm);
-      }
-      return null;
-    };
-
-    (this.purchaseBills || []).forEach(bill => {
-      (bill.items || []).forEach(item => {
-        if ((item.category || '').trim().toLowerCase() === 'display') return;
-        const bc = (item.barcode || '').trim();
-        const name = (item.productName || '').trim();
-        if (!name && !bc) return;
-        const dedupKey = bc ? `bc:${bc.toLowerCase()}` : `name:${name.toLowerCase()}`;
-        const qty = Number(item.quantity) || 0;
-        const matchedDist = findDistProd(item);
-
-        if (seen.has(dedupKey)) {
-          const existing = seen.get(dedupKey);
-          if (!matchedDist) existing.stock += qty;
-          return;
-        }
-
-        const itemId = matchedDist?.distributorProductId || item.distributorProductId || bc || name;
-        const liveStock = matchedDist ? Number(matchedDist.currentStock ?? 0) : qty;
-        const livePrice = Number(matchedDist?.customerPrice ?? item.customerPrice) || 0;
-
-        seen.set(dedupKey, {
+  // Owner Products — from purchase bills (Accessories/Other category items)
+  if (activeTab === 'all' || activeTab === 'owner') {
+    catalog.push(...ownerCatalog);
+    // Also include products from the main products list (admin-added products)
+    (this.products || []).forEach(p => {
+      const pId = p.productId || p.id || (p._id ? String(p._id) : '');
+      const bc = (p.barcode || p.sku || '').trim().toLowerCase();
+      const nm = (p.name || p.productName || '').trim().toLowerCase();
+      // Avoid duplicates already in ownerCatalog
+      const alreadyInCatalog = catalog.some(c =>
+        (bc && c.barcode && c.barcode.trim().toLowerCase() === bc) ||
+        (nm && c.name && c.name.trim().toLowerCase() === nm)
+      );
+      if (!alreadyInCatalog && (p.name || p.productName)) {
+        catalog.push({
           type: 'owner',
           typeName: 'Owner Product',
           typeBadgeBg: '#ecfdf5',
           typeBadgeColor: '#059669',
-          id: itemId,
-          distributorProductId: matchedDist?.distributorProductId || item.distributorProductId || '',
-          barcode: bc,
-          name: name || 'Unnamed',
-          category: item.category || 'Accessories',
-          price: livePrice,
-          stock: liveStock
-        });
-      });
-    });
-
-    return Array.from(seen.values());
-  }
-
-  // POS Billing System (Combined Products, Display Stock, Spare Parts, Owner Products)
-  renderPOSPage() {
-    const search = (this.posSearch || '').toLowerCase().trim();
-    const activeTab = this.posTabFilter || 'all';
-    const ownerCatalog = this.getOwnerProductsCatalog();
-
-    let catalog = [];
-
-    if (activeTab === 'all' || activeTab === 'product') {
-      (this.products || []).forEach(p => {
-        const pId = p.productId || p.id || (p._id ? String(p._id) : '');
-        catalog.push({
-          type: 'product',
-          typeName: 'Product',
-          typeBadgeBg: '#dbeafe',
-          typeBadgeColor: '#1d4ed8',
           id: pId,
-          productId: p.productId || '',
-          name: p.name || p.productName || 'Unnamed Product',
+          productId: pId,
           barcode: p.barcode || p.sku || '',
-          category: p.category || '',
+          name: p.name || p.productName || 'Unnamed',
+          category: p.category || 'Accessories',
           price: Number(p.price || p.customerPrice) || 0,
           stock: Number(p.quantity ?? p.stock) || 0
         });
-      });
-    }
-
-    if (activeTab === 'all' || activeTab === 'display') {
-      (this.displayStock || []).forEach(d => {
-        const dId = d.stockItemId || d.id || (d._id ? String(d._id) : '');
-        catalog.push({
-          type: 'display',
-          typeName: 'Display',
-          typeBadgeBg: '#fef3c7',
-          typeBadgeColor: '#d97706',
-          id: dId,
-          displayId: d.displayId || '',
-          name: d.displayName || 'Unnamed Display',
-          barcode: d.barcode || '',
-          price: Number(d.customerPrice || d.price) || 0,
-          stock: Number(d.stock) || 0
-        });
-      });
-    }
-
-    if (activeTab === 'all' || activeTab === 'spare') {
-      (this.sparePartsStock || []).forEach(s => {
-        const sId = s.partItemId || s.id || (s._id ? String(s._id) : '');
-        catalog.push({
-          type: 'spare',
-          typeName: 'Spare Part',
-          typeBadgeBg: '#f3e8ff',
-          typeBadgeColor: '#7e22ce',
-          id: sId,
-          partId: s.partId || '',
-          name: s.partName || 'Unnamed Spare',
-          barcode: s.barcode || '',
-          price: Number(s.customerPrice || s.price) || 0,
-          stock: Number(s.stock) || 0
-        });
-      });
-    }
-
-    // Owner Products — from purchase bills (Accessories/Other category items)
-    if (activeTab === 'all' || activeTab === 'owner') {
-      catalog.push(...ownerCatalog);
-      // Also include products from the main products list (admin-added products)
-      (this.products || []).forEach(p => {
-        const pId = p.productId || p.id || (p._id ? String(p._id) : '');
-        const bc = (p.barcode || p.sku || '').trim().toLowerCase();
-        const nm = (p.name || p.productName || '').trim().toLowerCase();
-        // Avoid duplicates already in ownerCatalog
-        const alreadyInCatalog = catalog.some(c =>
-          (bc && c.barcode && c.barcode.trim().toLowerCase() === bc) ||
-          (nm && c.name && c.name.trim().toLowerCase() === nm)
-        );
-        if (!alreadyInCatalog && (p.name || p.productName)) {
-          catalog.push({
-            type: 'owner',
-            typeName: 'Owner Product',
-            typeBadgeBg: '#ecfdf5',
-            typeBadgeColor: '#059669',
-            id: pId,
-            productId: pId,
-            barcode: p.barcode || p.sku || '',
-            name: p.name || p.productName || 'Unnamed',
-            category: p.category || 'Accessories',
-            price: Number(p.price || p.customerPrice) || 0,
-            stock: Number(p.quantity ?? p.stock) || 0
-          });
-        }
-      });
-    }
-
-    if (search) {
-      catalog = catalog.filter(item => {
-        const nameMatch = (item.name || '').toLowerCase().includes(search);
-        const barcodeMatch = (item.barcode || '').toLowerCase().includes(search);
-        const displayIdMatch = (item.displayId || '').toLowerCase().includes(search);
-        const partIdMatch = (item.partId || '').toLowerCase().includes(search);
-        const productIdMatch = (item.productId || '').toLowerCase().includes(search);
-        const categoryMatch = (item.category || '').toLowerCase().includes(search);
-        const typeMatch = (item.typeName || '').toLowerCase().includes(search);
-        const idMatch = String(item.id || '').toLowerCase().includes(search);
-        return nameMatch || barcodeMatch || displayIdMatch || partIdMatch || productIdMatch || categoryMatch || typeMatch || idMatch;
-      });
-
-      catalog.sort((a, b) => {
-        const getRank = (item) => {
-          const bc = (item.barcode || '').toLowerCase().trim();
-          const dispId = (item.displayId || '').toLowerCase().trim();
-          const partId = (item.partId || '').toLowerCase().trim();
-          const prodId = (item.productId || '').toLowerCase().trim();
-          const itemID = String(item.id || '').toLowerCase().trim();
-
-          // Rank 0: Exact match on barcode or item ID
-          if (bc === search || dispId === search || partId === search || prodId === search || itemID === search) return 0;
-
-          // Rank 1: Barcode / ID starts with search string
-          if (bc.startsWith(search) || dispId.startsWith(search) || partId.startsWith(search) || prodId.startsWith(search)) return 1;
-
-          // Rank 2: Name exact match
-          if ((item.name || '').toLowerCase().trim() === search) return 2;
-
-          // Rank 3: Name starts with search string
-          if ((item.name || '').toLowerCase().trim().startsWith(search)) return 3;
-
-          // Rank 4: Other partial matches
-          return 4;
-        };
-
-        return getRank(a) - getRank(b);
-      });
-    }
-
-    let subtotal = 0;
-    (this.posCart || []).forEach(ci => {
-      subtotal += (ci.price * ci.qty);
+      }
     });
-    const discount = Number(this.posDiscount) || 0;
-    const grandTotal = Math.max(0, subtotal - discount);
+  }
 
-    return `
+  if (search) {
+    catalog = catalog.filter(item => {
+      const nameMatch = (item.name || '').toLowerCase().includes(search);
+      const barcodeMatch = (item.barcode || '').toLowerCase().includes(search);
+      const displayIdMatch = (item.displayId || '').toLowerCase().includes(search);
+      const partIdMatch = (item.partId || '').toLowerCase().includes(search);
+      const productIdMatch = (item.productId || '').toLowerCase().includes(search);
+      const categoryMatch = (item.category || '').toLowerCase().includes(search);
+      const typeMatch = (item.typeName || '').toLowerCase().includes(search);
+      const idMatch = String(item.id || '').toLowerCase().includes(search);
+      return nameMatch || barcodeMatch || displayIdMatch || partIdMatch || productIdMatch || categoryMatch || typeMatch || idMatch;
+    });
+
+    catalog.sort((a, b) => {
+      const getRank = (item) => {
+        const bc = (item.barcode || '').toLowerCase().trim();
+        const dispId = (item.displayId || '').toLowerCase().trim();
+        const partId = (item.partId || '').toLowerCase().trim();
+        const prodId = (item.productId || '').toLowerCase().trim();
+        const itemID = String(item.id || '').toLowerCase().trim();
+
+        // Rank 0: Exact match on barcode or item ID
+        if (bc === search || dispId === search || partId === search || prodId === search || itemID === search) return 0;
+
+        // Rank 1: Barcode / ID starts with search string
+        if (bc.startsWith(search) || dispId.startsWith(search) || partId.startsWith(search) || prodId.startsWith(search)) return 1;
+
+        // Rank 2: Name exact match
+        if ((item.name || '').toLowerCase().trim() === search) return 2;
+
+        // Rank 3: Name starts with search string
+        if ((item.name || '').toLowerCase().trim().startsWith(search)) return 3;
+
+        // Rank 4: Other partial matches
+        return 4;
+      };
+
+      return getRank(a) - getRank(b);
+    });
+  }
+
+  let subtotal = 0;
+  (this.posCart || []).forEach(ci => {
+    subtotal += (ci.price * ci.qty);
+  });
+  const discount = Number(this.posDiscount) || 0;
+  const grandTotal = Math.max(0, subtotal - discount);
+
+  return `
       <div style="min-height: 100vh; background-color: #f8fafc; color: #0f172a; padding-top: 96px; padding-bottom: 80px;">
         <div class="container" style="max-width: 1500px; margin: 0 auto; padding: 0 20px;">
           
@@ -12501,9 +12777,9 @@ class OwnerPortalApp {
                     <p style="font-size: 13px; margin-top: 4px;">Try searching by barcode, product name, or select a different category filter.</p>
                   </div>
                 ` : catalog.map(item => {
-      const stockColor = item.stock === 0 ? '#ef4444' : item.stock <= 3 ? '#f59e0b' : '#10b981';
-      const stockText = item.stock === 0 ? 'Out of Stock' : `${item.stock} in stock`;
-      return `
+    const stockColor = item.stock === 0 ? '#ef4444' : item.stock <= 3 ? '#f59e0b' : '#10b981';
+    const stockText = item.stock === 0 ? 'Out of Stock' : `${item.stock} in stock`;
+    return `
                     <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 4px 12px rgba(0,0,0,0.03); transition: transform 0.2s, box-shadow 0.2s;"
                       onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 8px 20px rgba(0,0,0,0.08)';"
                       onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 12px rgba(0,0,0,0.03)';">
@@ -12543,7 +12819,7 @@ class OwnerPortalApp {
                       </div>
                     </div>
                   `;
-    }).join('')}
+  }).join('')}
               </div>
             </div>
 
@@ -12680,308 +12956,308 @@ class OwnerPortalApp {
         </div>
       </div>
     `;
-  }
+}
 
-  billItemInPOS(type, id) {
-    this.addToPOSCart(type, id);
-    this.renderPage('admin-pos');
-  }
+billItemInPOS(type, id) {
+  this.addToPOSCart(type, id);
+  this.renderPage('admin-pos');
+}
 
-  handlePOSBarcodeScan(code) {
-    const term = (code || '').trim().toLowerCase();
-    if (!term) return;
+handlePOSBarcodeScan(code) {
+  const term = (code || '').trim().toLowerCase();
+  if (!term) return;
 
-    let matched = null;
+  let matched = null;
 
-    // 1. Check exact barcode or ID match in Display Stock
-    const dispMatch = (this.displayStock || []).find(d =>
-      (d.barcode && String(d.barcode).trim().toLowerCase() === term) ||
-      (d.displayId && String(d.displayId).trim().toLowerCase() === term) ||
-      (d.stockItemId && String(d.stockItemId).trim().toLowerCase() === term)
+  // 1. Check exact barcode or ID match in Display Stock
+  const dispMatch = (this.displayStock || []).find(d =>
+    (d.barcode && String(d.barcode).trim().toLowerCase() === term) ||
+    (d.displayId && String(d.displayId).trim().toLowerCase() === term) ||
+    (d.stockItemId && String(d.stockItemId).trim().toLowerCase() === term)
+  );
+  if (dispMatch) matched = { type: 'display', id: dispMatch.stockItemId || dispMatch.id || (dispMatch._id ? String(dispMatch._id) : '') };
+
+  // 2. Check exact barcode or ID match in Spare Parts
+  if (!matched) {
+    const spareMatch = (this.sparePartsStock || []).find(s =>
+      (s.barcode && String(s.barcode).trim().toLowerCase() === term) ||
+      (s.partId && String(s.partId).trim().toLowerCase() === term) ||
+      (s.partItemId && String(s.partItemId).trim().toLowerCase() === term)
     );
-    if (dispMatch) matched = { type: 'display', id: dispMatch.stockItemId || dispMatch.id || (dispMatch._id ? String(dispMatch._id) : '') };
+    if (spareMatch) matched = { type: 'spare', id: spareMatch.partItemId || spareMatch.id || (spareMatch._id ? String(spareMatch._id) : '') };
+  }
 
-    // 2. Check exact barcode or ID match in Spare Parts
-    if (!matched) {
-      const spareMatch = (this.sparePartsStock || []).find(s =>
-        (s.barcode && String(s.barcode).trim().toLowerCase() === term) ||
-        (s.partId && String(s.partId).trim().toLowerCase() === term) ||
-        (s.partItemId && String(s.partItemId).trim().toLowerCase() === term)
-      );
-      if (spareMatch) matched = { type: 'spare', id: spareMatch.partItemId || spareMatch.id || (spareMatch._id ? String(spareMatch._id) : '') };
+  // 3. Check exact barcode or ID match in Products
+  if (!matched) {
+    const prodMatch = (this.products || []).find(p =>
+      (p.barcode && String(p.barcode).trim().toLowerCase() === term) ||
+      (p.productId && String(p.productId).trim().toLowerCase() === term) ||
+      (p.sku && String(p.sku).trim().toLowerCase() === term) ||
+      (p.id && String(p.id).trim().toLowerCase() === term)
+    );
+    if (prodMatch) matched = { type: 'product', id: prodMatch.productId || prodMatch.id || (prodMatch._id ? String(prodMatch._id) : '') };
+  }
+
+  // 3b. Check exact barcode or ID match in Owner Products
+  const ownerCatalog = this.getOwnerProductsCatalog();
+  if (!matched) {
+    const ownerMatch = ownerCatalog.find(o =>
+      (o.barcode && String(o.barcode).trim().toLowerCase() === term) ||
+      (o.distributorProductId && String(o.distributorProductId).trim().toLowerCase() === term) ||
+      (o.id && String(o.id).trim().toLowerCase() === term)
+    );
+    if (ownerMatch) matched = { type: 'owner', id: ownerMatch.id };
+  }
+
+  // 4. Substring barcode match fallback
+  if (!matched) {
+    const dispSub = (this.displayStock || []).find(d =>
+      (d.barcode && String(d.barcode).toLowerCase().includes(term)) ||
+      (d.displayId && String(d.displayId).toLowerCase().includes(term)) ||
+      (d.displayName && String(d.displayName).toLowerCase().includes(term))
+    );
+    if (dispSub) matched = { type: 'display', id: dispSub.stockItemId || dispSub.id || (dispSub._id ? String(dispSub._id) : '') };
+  }
+  if (!matched) {
+    const spareSub = (this.sparePartsStock || []).find(s =>
+      (s.barcode && String(s.barcode).toLowerCase().includes(term)) ||
+      (s.partId && String(s.partId).toLowerCase().includes(term)) ||
+      (s.partName && String(s.partName).toLowerCase().includes(term))
+    );
+    if (spareSub) matched = { type: 'spare', id: spareSub.partItemId || spareSub.id || (spareSub._id ? String(spareSub._id) : '') };
+  }
+  if (!matched) {
+    const prodSub = (this.products || []).find(p =>
+      (p.barcode && String(p.barcode).toLowerCase().includes(term)) ||
+      (p.productId && String(p.productId).toLowerCase().includes(term)) ||
+      (p.name && String(p.name).toLowerCase().includes(term))
+    );
+    if (prodSub) matched = { type: 'product', id: prodSub.productId || prodSub.id || (prodSub._id ? String(prodSub._id) : '') };
+  }
+  if (!matched) {
+    const ownerSub = ownerCatalog.find(o =>
+      (o.barcode && String(o.barcode).toLowerCase().includes(term)) ||
+      (o.name && String(o.name).toLowerCase().includes(term))
+    );
+    if (ownerSub) matched = { type: 'owner', id: ownerSub.id };
+  }
+
+  if (matched) {
+    this.addToPOSCart(matched.type, matched.id);
+    this.posSearch = '';
+    setTimeout(() => {
+      const input = document.getElementById('posSearchInput');
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+    }, 100);
+  } else {
+    alert(`❌ No item found matching barcode "${code}"`);
+  }
+}
+
+addToPOSCart(type, id) {
+  if (!this.posCart) this.posCart = [];
+
+  let item = null;
+  if (type === 'product') {
+    const p = (this.products || []).find(x => x.productId === id || x.id === id || (x._id && String(x._id) === String(id)));
+    if (p) {
+      const pId = p.productId || p.id || (p._id ? String(p._id) : '');
+      item = {
+        type: 'product',
+        typeName: 'Product',
+        id: pId,
+        name: p.name || p.productName || 'Unnamed Product',
+        barcode: p.barcode || p.sku || pId,
+        price: Number(p.price || p.customerPrice) || 0,
+        stock: Number(p.quantity ?? p.stock) || 0
+      };
     }
-
-    // 3. Check exact barcode or ID match in Products
-    if (!matched) {
-      const prodMatch = (this.products || []).find(p =>
-        (p.barcode && String(p.barcode).trim().toLowerCase() === term) ||
-        (p.productId && String(p.productId).trim().toLowerCase() === term) ||
-        (p.sku && String(p.sku).trim().toLowerCase() === term) ||
-        (p.id && String(p.id).trim().toLowerCase() === term)
-      );
-      if (prodMatch) matched = { type: 'product', id: prodMatch.productId || prodMatch.id || (prodMatch._id ? String(prodMatch._id) : '') };
+  } else if (type === 'display') {
+    const d = (this.displayStock || []).find(x => x.stockItemId === id || x.id === id || (x._id && String(x._id) === String(id)));
+    if (d) {
+      const dId = d.stockItemId || d.id || (d._id ? String(d._id) : '');
+      item = {
+        type: 'display',
+        typeName: 'Display',
+        id: dId,
+        name: d.displayName || 'Unnamed Display',
+        barcode: d.barcode || d.displayId || dId,
+        price: Number(d.customerPrice || d.price) || 0,
+        stock: Number(d.stock) || 0
+      };
     }
-
-    // 3b. Check exact barcode or ID match in Owner Products
+  } else if (type === 'spare') {
+    const s = (this.sparePartsStock || []).find(x => x.partItemId === id || x.id === id || (x._id && String(x._id) === String(id)));
+    if (s) {
+      const sId = s.partItemId || s.id || (s._id ? String(s._id) : '');
+      item = {
+        type: 'spare',
+        typeName: 'Spare Part',
+        id: sId,
+        name: s.partName || 'Unnamed Spare',
+        barcode: s.barcode || s.partId || sId,
+        price: Number(s.customerPrice || s.price) || 0,
+        stock: Number(s.stock) || 0
+      };
+    }
+  } else if (type === 'owner') {
     const ownerCatalog = this.getOwnerProductsCatalog();
-    if (!matched) {
-      const ownerMatch = ownerCatalog.find(o =>
-        (o.barcode && String(o.barcode).trim().toLowerCase() === term) ||
-        (o.distributorProductId && String(o.distributorProductId).trim().toLowerCase() === term) ||
-        (o.id && String(o.id).trim().toLowerCase() === term)
-      );
-      if (ownerMatch) matched = { type: 'owner', id: ownerMatch.id };
+    const targetId = String(id || '');
+    const o = ownerCatalog.find(x =>
+      String(x.id) === targetId ||
+      (x.distributorProductId && String(x.distributorProductId) === targetId) ||
+      (x.barcode && String(x.barcode) === targetId) ||
+      x.name === targetId
+    );
+    if (o) {
+      item = {
+        type: 'owner',
+        typeName: 'Owner Product',
+        id: o.id,
+        name: o.name,
+        barcode: o.barcode || o.id,
+        price: Number(o.price) || 0,
+        stock: Number(o.stock) || 0
+      };
     }
+  }
 
-    // 4. Substring barcode match fallback
-    if (!matched) {
-      const dispSub = (this.displayStock || []).find(d =>
-        (d.barcode && String(d.barcode).toLowerCase().includes(term)) ||
-        (d.displayId && String(d.displayId).toLowerCase().includes(term)) ||
-        (d.displayName && String(d.displayName).toLowerCase().includes(term))
-      );
-      if (dispSub) matched = { type: 'display', id: dispSub.stockItemId || dispSub.id || (dispSub._id ? String(dispSub._id) : '') };
-    }
-    if (!matched) {
-      const spareSub = (this.sparePartsStock || []).find(s =>
-        (s.barcode && String(s.barcode).toLowerCase().includes(term)) ||
-        (s.partId && String(s.partId).toLowerCase().includes(term)) ||
-        (s.partName && String(s.partName).toLowerCase().includes(term))
-      );
-      if (spareSub) matched = { type: 'spare', id: spareSub.partItemId || spareSub.id || (spareSub._id ? String(spareSub._id) : '') };
-    }
-    if (!matched) {
-      const prodSub = (this.products || []).find(p =>
-        (p.barcode && String(p.barcode).toLowerCase().includes(term)) ||
-        (p.productId && String(p.productId).toLowerCase().includes(term)) ||
-        (p.name && String(p.name).toLowerCase().includes(term))
-      );
-      if (prodSub) matched = { type: 'product', id: prodSub.productId || prodSub.id || (prodSub._id ? String(prodSub._id) : '') };
-    }
-    if (!matched) {
-      const ownerSub = ownerCatalog.find(o =>
-        (o.barcode && String(o.barcode).toLowerCase().includes(term)) ||
-        (o.name && String(o.name).toLowerCase().includes(term))
-      );
-      if (ownerSub) matched = { type: 'owner', id: ownerSub.id };
-    }
+  if (!item) return;
 
-    if (matched) {
-      this.addToPOSCart(matched.type, matched.id);
-      this.posSearch = '';
-      setTimeout(() => {
-        const input = document.getElementById('posSearchInput');
-        if (input) {
-          input.value = '';
-          input.focus();
-        }
-      }, 100);
+  const existingIdx = this.posCart.findIndex(ci => ci.type === item.type && String(ci.id) === String(item.id));
+  if (existingIdx !== -1) {
+    if (this.posCart[existingIdx].qty < item.stock) {
+      this.posCart[existingIdx].qty += 1;
     } else {
-      alert(`❌ No item found matching barcode "${code}"`);
+      alert(`Cannot add more. Only ${item.stock} units in stock.`);
     }
-  }
-
-  addToPOSCart(type, id) {
-    if (!this.posCart) this.posCart = [];
-
-    let item = null;
-    if (type === 'product') {
-      const p = (this.products || []).find(x => x.productId === id || x.id === id || (x._id && String(x._id) === String(id)));
-      if (p) {
-        const pId = p.productId || p.id || (p._id ? String(p._id) : '');
-        item = {
-          type: 'product',
-          typeName: 'Product',
-          id: pId,
-          name: p.name || p.productName || 'Unnamed Product',
-          barcode: p.barcode || p.sku || pId,
-          price: Number(p.price || p.customerPrice) || 0,
-          stock: Number(p.quantity ?? p.stock) || 0
-        };
-      }
-    } else if (type === 'display') {
-      const d = (this.displayStock || []).find(x => x.stockItemId === id || x.id === id || (x._id && String(x._id) === String(id)));
-      if (d) {
-        const dId = d.stockItemId || d.id || (d._id ? String(d._id) : '');
-        item = {
-          type: 'display',
-          typeName: 'Display',
-          id: dId,
-          name: d.displayName || 'Unnamed Display',
-          barcode: d.barcode || d.displayId || dId,
-          price: Number(d.customerPrice || d.price) || 0,
-          stock: Number(d.stock) || 0
-        };
-      }
-    } else if (type === 'spare') {
-      const s = (this.sparePartsStock || []).find(x => x.partItemId === id || x.id === id || (x._id && String(x._id) === String(id)));
-      if (s) {
-        const sId = s.partItemId || s.id || (s._id ? String(s._id) : '');
-        item = {
-          type: 'spare',
-          typeName: 'Spare Part',
-          id: sId,
-          name: s.partName || 'Unnamed Spare',
-          barcode: s.barcode || s.partId || sId,
-          price: Number(s.customerPrice || s.price) || 0,
-          stock: Number(s.stock) || 0
-        };
-      }
-    } else if (type === 'owner') {
-      const ownerCatalog = this.getOwnerProductsCatalog();
-      const targetId = String(id || '');
-      const o = ownerCatalog.find(x =>
-        String(x.id) === targetId ||
-        (x.distributorProductId && String(x.distributorProductId) === targetId) ||
-        (x.barcode && String(x.barcode) === targetId) ||
-        x.name === targetId
-      );
-      if (o) {
-        item = {
-          type: 'owner',
-          typeName: 'Owner Product',
-          id: o.id,
-          name: o.name,
-          barcode: o.barcode || o.id,
-          price: Number(o.price) || 0,
-          stock: Number(o.stock) || 0
-        };
-      }
-    }
-
-    if (!item) return;
-
-    const existingIdx = this.posCart.findIndex(ci => ci.type === item.type && String(ci.id) === String(item.id));
-    if (existingIdx !== -1) {
-      if (this.posCart[existingIdx].qty < item.stock) {
-        this.posCart[existingIdx].qty += 1;
-      } else {
-        alert(`Cannot add more. Only ${item.stock} units in stock.`);
-      }
+  } else {
+    if (item.stock > 0) {
+      this.posCart.push({ ...item, qty: 1 });
     } else {
-      if (item.stock > 0) {
-        this.posCart.push({ ...item, qty: 1 });
-      } else {
-        alert('Item is out of stock.');
-      }
-    }
-    this.renderPage('admin-pos');
-  }
-
-  updatePOSCartQty(index, delta) {
-    if (!this.posCart || !this.posCart[index]) return;
-    const item = this.posCart[index];
-    const newQty = item.qty + delta;
-    if (newQty <= 0) {
-      this.removeFromPOSCart(index);
-    } else if (newQty > item.stock) {
-      alert(`Only ${item.stock} units available in stock.`);
-    } else {
-      item.qty = newQty;
-      this.renderPage('admin-pos');
+      alert('Item is out of stock.');
     }
   }
+  this.renderPage('admin-pos');
+}
 
-  setPOSCartPrice(index, price) {
-    if (!this.posCart || !this.posCart[index]) return;
-    this.posCart[index].price = Math.max(0, parseFloat(price) || 0);
+updatePOSCartQty(index, delta) {
+  if (!this.posCart || !this.posCart[index]) return;
+  const item = this.posCart[index];
+  const newQty = item.qty + delta;
+  if (newQty <= 0) {
+    this.removeFromPOSCart(index);
+  } else if (newQty > item.stock) {
+    alert(`Only ${item.stock} units available in stock.`);
+  } else {
+    item.qty = newQty;
     this.renderPage('admin-pos');
   }
+}
 
-  removeFromPOSCart(index) {
-    if (!this.posCart) return;
-    this.posCart.splice(index, 1);
-    this.renderPage('admin-pos');
-  }
+setPOSCartPrice(index, price) {
+  if (!this.posCart || !this.posCart[index]) return;
+  this.posCart[index].price = Math.max(0, parseFloat(price) || 0);
+  this.renderPage('admin-pos');
+}
 
-  clearPOSCart() {
-    this.posCart = [];
-    this.posDiscount = 0;
-    this.renderPage('admin-pos');
-  }
+removeFromPOSCart(index) {
+  if (!this.posCart) return;
+  this.posCart.splice(index, 1);
+  this.renderPage('admin-pos');
+}
+
+clearPOSCart() {
+  this.posCart = [];
+  this.posDiscount = 0;
+  this.renderPage('admin-pos');
+}
 
   async submitPOSCheckout() {
-    if (!this.posCart || this.posCart.length === 0) {
-      alert('Cart is empty. Please add items to checkout.');
-      return;
-    }
-
-    let subtotal = 0;
-    const items = this.posCart.map(ci => {
-      const itemTotal = ci.price * ci.qty;
-      subtotal += itemTotal;
-      return {
-        type: ci.type,
-        itemId: ci.id,
-        name: ci.name,
-        barcode: ci.barcode,
-        price: ci.price,
-        quantity: ci.qty,
-        itemTotal
-      };
-    });
-
-    const discount = Number(this.posDiscount) || 0;
-    const totalAmount = Math.max(0, subtotal - discount);
-
-    const payload = {
-      customerName: (this.posCustomerName || 'Walk-in Customer').trim(),
-      customerPhone: (this.posCustomerPhone || 'N/A').trim(),
-      paymentMethod: this.posPaymentMethod || 'Cash',
-      items,
-      subtotal,
-      discount,
-      totalAmount
-    };
-
-    try {
-      const response = await fetch(`${this.API_URL}/pos/checkout`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-
-      let result;
-      try {
-        result = await response.json();
-      } catch (parseErr) {
-        throw new Error(`Server returned non-JSON response (status ${response.status})`);
-      }
-
-      if (response.ok && result.success) {
-        this.posReceipt = result.sale;
-
-        await Promise.all([
-          this.loadProductsFromStorage ? this.loadProductsFromStorage() : Promise.resolve(),
-          this.loadDisplayStockFromStorage ? this.loadDisplayStockFromStorage() : Promise.resolve(),
-          this.loadSparePartsFromStorage ? this.loadSparePartsFromStorage() : Promise.resolve(),
-          this.loadDistributorProductsFromStorage ? this.loadDistributorProductsFromStorage() : Promise.resolve(),
-          this.loadSalesRecordsFromStorage ? this.loadSalesRecordsFromStorage() : Promise.resolve()
-        ]);
-
-        this.clearPOSCart();
-        this.showPOSReceiptModal();
-      } else {
-        alert(result.error || `Failed to complete POS checkout (HTTP ${response.status}).`);
-      }
-    } catch (err) {
-      console.error('❌ POS Checkout Error:', err);
-      const isOffline = !navigator.onLine;
-      const msg = isOffline
-        ? 'No internet connection. Please check your network and try again.'
-        : `POS checkout failed: ${err.message || 'Unknown error. Check the server console.'}`;
-      alert(msg);
-    }
+  if (!this.posCart || this.posCart.length === 0) {
+    alert('Cart is empty. Please add items to checkout.');
+    return;
   }
 
-  showPOSReceiptModal() {
-    const r = this.posReceipt;
-    if (!r) return;
+  let subtotal = 0;
+  const items = this.posCart.map(ci => {
+    const itemTotal = ci.price * ci.qty;
+    subtotal += itemTotal;
+    return {
+      type: ci.type,
+      itemId: ci.id,
+      name: ci.name,
+      barcode: ci.barcode,
+      price: ci.price,
+      quantity: ci.qty,
+      itemTotal
+    };
+  });
 
-    const existing = document.getElementById('posReceiptModal');
-    if (existing) existing.remove();
+  const discount = Number(this.posDiscount) || 0;
+  const totalAmount = Math.max(0, subtotal - discount);
 
-    const modalHTML = `
+  const payload = {
+    customerName: (this.posCustomerName || 'Walk-in Customer').trim(),
+    customerPhone: (this.posCustomerPhone || 'N/A').trim(),
+    paymentMethod: this.posPaymentMethod || 'Cash',
+    items,
+    subtotal,
+    discount,
+    totalAmount
+  };
+
+  try {
+    const response = await fetch(`${this.API_URL}/pos/checkout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    let result;
+    try {
+      result = await response.json();
+    } catch (parseErr) {
+      throw new Error(`Server returned non-JSON response (status ${response.status})`);
+    }
+
+    if (response.ok && result.success) {
+      this.posReceipt = result.sale;
+
+      await Promise.all([
+        this.loadProductsFromStorage ? this.loadProductsFromStorage() : Promise.resolve(),
+        this.loadDisplayStockFromStorage ? this.loadDisplayStockFromStorage() : Promise.resolve(),
+        this.loadSparePartsFromStorage ? this.loadSparePartsFromStorage() : Promise.resolve(),
+        this.loadDistributorProductsFromStorage ? this.loadDistributorProductsFromStorage() : Promise.resolve(),
+        this.loadSalesRecordsFromStorage ? this.loadSalesRecordsFromStorage() : Promise.resolve()
+      ]);
+
+      this.clearPOSCart();
+      this.showPOSReceiptModal();
+    } else {
+      alert(result.error || `Failed to complete POS checkout (HTTP ${response.status}).`);
+    }
+  } catch (err) {
+    console.error('❌ POS Checkout Error:', err);
+    const isOffline = !navigator.onLine;
+    const msg = isOffline
+      ? 'No internet connection. Please check your network and try again.'
+      : `POS checkout failed: ${err.message || 'Unknown error. Check the server console.'}`;
+    alert(msg);
+  }
+}
+
+showPOSReceiptModal() {
+  const r = this.posReceipt;
+  if (!r) return;
+
+  const existing = document.getElementById('posReceiptModal');
+  if (existing) existing.remove();
+
+  const modalHTML = `
       <div id="posReceiptModal" style="position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;">
         <div style="background:#ffffff; border-radius:14px; padding:32px; width:100%; max-width:550px; box-shadow:0 20px 60px rgba(0,0,0,0.4); max-height: 90vh; overflow-y: auto;">
           
@@ -13060,14 +13336,14 @@ class OwnerPortalApp {
         </div>
       </div>
     `;
-    document.body.insertAdjacentHTML('beforeend', modalHTML);
-  }
+  document.body.insertAdjacentHTML('beforeend', modalHTML);
+}
 
-  printPOSReceipt() {
-    const el = document.getElementById('printablePOSReceipt');
-    if (!el) return;
-    const win = window.open('', '', 'width=450,height=650');
-    win.document.write(`
+printPOSReceipt() {
+  const el = document.getElementById('printablePOSReceipt');
+  if (!el) return;
+  const win = window.open('', '', 'width=450,height=650');
+  win.document.write(`
       <html>
         <head>
           <title>POS Receipt</title>
@@ -13082,20 +13358,20 @@ class OwnerPortalApp {
         </body>
       </html>
     `);
-    win.document.close();
-    win.focus();
-    setTimeout(() => { win.print(); win.close(); }, 300);
-  }
+  win.document.close();
+  win.focus();
+  setTimeout(() => { win.print(); win.close(); }, 300);
+}
 
-  // Print Bill
-  printPurchaseBill() {
-    const el = document.getElementById('printablePurchaseBill');
-    if (!el) {
-      window.print();
-      return;
-    }
-    const win = window.open('', '', 'width=900,height=700');
-    win.document.write(`
+// Print Bill
+printPurchaseBill() {
+  const el = document.getElementById('printablePurchaseBill');
+  if (!el) {
+    window.print();
+    return;
+  }
+  const win = window.open('', '', 'width=900,height=700');
+  win.document.write(`
       <html>
         <head>
           <title>Purchase Bill - ${this.viewingBillNumber}</title>
@@ -13111,169 +13387,169 @@ class OwnerPortalApp {
         </body>
       </html>
     `);
-    win.document.close();
-    win.focus();
-    setTimeout(() => { win.print(); win.close(); }, 500);
+  win.document.close();
+  win.focus();
+  setTimeout(() => { win.print(); win.close(); }, 500);
+}
+
+// Download Bill PDF
+downloadPurchaseBillPdf() {
+  if (typeof window.jspdf !== 'undefined' || typeof jsPDF !== 'undefined') {
+    const { jsPDF } = window.jspdf || window;
+    const bill = this.purchaseBills.find(b => String(b.billNumber) === String(this.viewingBillNumber));
+    if (!bill) return;
+
+    const doc = new jsPDF();
+    doc.setFontSize(18);
+    doc.setTextColor(220, 38, 38);
+    doc.text("MANJULA MOBILE WORLD", 14, 20);
+    doc.setFontSize(10);
+    doc.setTextColor(100);
+    doc.text("Mobile Repairing, Spares & Accessories Store", 14, 26);
+
+    doc.setFontSize(14);
+    doc.setTextColor(0);
+    doc.text(`PURCHASE BILL: ${bill.billNumber}`, 140, 20);
+    doc.setFontSize(10);
+    doc.text(`Date: ${bill.purchaseDate}`, 140, 26);
+
+    doc.setLineWidth(0.5);
+    doc.line(14, 32, 196, 32);
+
+    doc.setFontSize(11);
+    doc.text(`Distributor: ${bill.distributorName}`, 14, 40);
+    doc.text(`Mobile: ${bill.distributorMobile}`, 14, 46);
+
+    let y = 58;
+    doc.setFontSize(10);
+    doc.setFillColor(240, 240, 240);
+    doc.rect(14, y - 6, 182, 8, 'F');
+    doc.text("#", 16, y);
+    doc.text("Product Name", 28, y);
+    doc.text("Barcode", 90, y);
+    doc.text("Qty", 125, y);
+    doc.text("Price", 145, y);
+    doc.text("Total", 175, y);
+
+    y += 8;
+    let pdfGrandTotal = 0;
+    bill.items.forEach((item, idx) => {
+      if (y > 270) {
+        doc.addPage();
+        y = 20;
+      }
+      const cPrice = Number(item.customerPrice) || 0;
+      const qty = Number(item.quantity) || 0;
+      const lineTotal = qty * cPrice;
+      pdfGrandTotal += lineTotal;
+      const dRaw = item.distributorPrice !== undefined && item.distributorPrice !== null ? String(item.distributorPrice).trim() : '';
+      const dDisplay = !dRaw ? '-' : (/^-?\d+(\.\d+)?$/.test(dRaw) && !/^0\d/.test(dRaw) ? `Rs.${dRaw}` : dRaw);
+      doc.text(String(idx + 1), 16, y);
+      doc.text(String(item.productName || '').substring(0, 30), 28, y);
+      doc.text(String(item.barcode || '-'), 90, y);
+      doc.text(String(qty), 125, y);
+      doc.text(dDisplay, 145, y);
+      doc.text(`Rs.${lineTotal}`, 175, y);
+      y += 7;
+    });
+
+    doc.line(14, y + 2, 196, y + 2);
+    y += 10;
+    doc.setFontSize(12);
+    doc.text(`Total Products: ${bill.totalProducts}`, 14, y);
+    doc.text(`Total Quantity: ${bill.totalQuantity}`, 70, y);
+    doc.text(`Grand Total: Rs.${pdfGrandTotal}`, 140, y);
+
+    doc.save(`Purchase-Bill-${bill.billNumber}.pdf`);
+  } else {
+    this.printPurchaseBill();
   }
+}
 
-  // Download Bill PDF
-  downloadPurchaseBillPdf() {
-    if (typeof window.jspdf !== 'undefined' || typeof jsPDF !== 'undefined') {
-      const { jsPDF } = window.jspdf || window;
-      const bill = this.purchaseBills.find(b => String(b.billNumber) === String(this.viewingBillNumber));
-      if (!bill) return;
+// Add Distributor Modal Handlers
+showAddDistributorModal() {
+  const modal = document.getElementById('addDistributorModal');
+  const err = document.getElementById('addDistributorError');
+  if (err) err.style.display = 'none';
+  if (modal) modal.style.display = 'flex';
+}
 
-      const doc = new jsPDF();
-      doc.setFontSize(18);
-      doc.setTextColor(220, 38, 38);
-      doc.text("MANJULA MOBILE WORLD", 14, 20);
-      doc.setFontSize(10);
-      doc.setTextColor(100);
-      doc.text("Mobile Repairing, Spares & Accessories Store", 14, 26);
-
-      doc.setFontSize(14);
-      doc.setTextColor(0);
-      doc.text(`PURCHASE BILL: ${bill.billNumber}`, 140, 20);
-      doc.setFontSize(10);
-      doc.text(`Date: ${bill.purchaseDate}`, 140, 26);
-
-      doc.setLineWidth(0.5);
-      doc.line(14, 32, 196, 32);
-
-      doc.setFontSize(11);
-      doc.text(`Distributor: ${bill.distributorName}`, 14, 40);
-      doc.text(`Mobile: ${bill.distributorMobile}`, 14, 46);
-
-      let y = 58;
-      doc.setFontSize(10);
-      doc.setFillColor(240, 240, 240);
-      doc.rect(14, y - 6, 182, 8, 'F');
-      doc.text("#", 16, y);
-      doc.text("Product Name", 28, y);
-      doc.text("Barcode", 90, y);
-      doc.text("Qty", 125, y);
-      doc.text("Price", 145, y);
-      doc.text("Total", 175, y);
-
-      y += 8;
-      let pdfGrandTotal = 0;
-      bill.items.forEach((item, idx) => {
-        if (y > 270) {
-          doc.addPage();
-          y = 20;
-        }
-        const cPrice = Number(item.customerPrice) || 0;
-        const qty = Number(item.quantity) || 0;
-        const lineTotal = qty * cPrice;
-        pdfGrandTotal += lineTotal;
-        const dRaw = item.distributorPrice !== undefined && item.distributorPrice !== null ? String(item.distributorPrice).trim() : '';
-        const dDisplay = !dRaw ? '-' : (/^-?\d+(\.\d+)?$/.test(dRaw) && !/^0\d/.test(dRaw) ? `Rs.${dRaw}` : dRaw);
-        doc.text(String(idx + 1), 16, y);
-        doc.text(String(item.productName || '').substring(0, 30), 28, y);
-        doc.text(String(item.barcode || '-'), 90, y);
-        doc.text(String(qty), 125, y);
-        doc.text(dDisplay, 145, y);
-        doc.text(`Rs.${lineTotal}`, 175, y);
-        y += 7;
-      });
-
-      doc.line(14, y + 2, 196, y + 2);
-      y += 10;
-      doc.setFontSize(12);
-      doc.text(`Total Products: ${bill.totalProducts}`, 14, y);
-      doc.text(`Total Quantity: ${bill.totalQuantity}`, 70, y);
-      doc.text(`Grand Total: Rs.${pdfGrandTotal}`, 140, y);
-
-      doc.save(`Purchase-Bill-${bill.billNumber}.pdf`);
-    } else {
-      this.printPurchaseBill();
-    }
-  }
-
-  // Add Distributor Modal Handlers
-  showAddDistributorModal() {
-    const modal = document.getElementById('addDistributorModal');
-    const err = document.getElementById('addDistributorError');
-    if (err) err.style.display = 'none';
-    if (modal) modal.style.display = 'flex';
-  }
-
-  closeAddDistributorModal() {
-    const modal = document.getElementById('addDistributorModal');
-    if (modal) modal.style.display = 'none';
-  }
+closeAddDistributorModal() {
+  const modal = document.getElementById('addDistributorModal');
+  if (modal) modal.style.display = 'none';
+}
 
   async submitAddDistributor() {
-    const nameInput = document.getElementById('newDistributorName');
-    const mobileInput = document.getElementById('newDistributorMobile');
-    const errEl = document.getElementById('addDistributorError');
+  const nameInput = document.getElementById('newDistributorName');
+  const mobileInput = document.getElementById('newDistributorMobile');
+  const errEl = document.getElementById('addDistributorError');
 
-    const name = (nameInput?.value || '').trim();
-    const mobile = (mobileInput?.value || '').trim();
+  const name = (nameInput?.value || '').trim();
+  const mobile = (mobileInput?.value || '').trim();
 
-    if (!name || !mobile) {
-      if (errEl) {
-        errEl.textContent = 'Please enter both Distributor Name and Mobile Number.';
-        errEl.style.display = 'block';
-      } else {
-        alert('Please enter both Distributor Name and Mobile Number.');
-      }
-      return;
+  if (!name || !mobile) {
+    if (errEl) {
+      errEl.textContent = 'Please enter both Distributor Name and Mobile Number.';
+      errEl.style.display = 'block';
+    } else {
+      alert('Please enter both Distributor Name and Mobile Number.');
     }
-
-    try {
-      const response = await fetch(`${this.API_URL}/distributors`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, mobile })
-      });
-
-      const result = await response.json();
-
-      if (response.ok) {
-        this.closeAddDistributorModal();
-        alert(`✅ Distributor "${name}" created successfully!`);
-        await this.loadDistributorsFromStorage();
-        await this.renderPage('admin-distributors');
-      } else {
-        const errorMsg = result.error || 'Failed to create distributor.';
-        if (errEl) {
-          errEl.textContent = errorMsg;
-          errEl.style.display = 'block';
-        } else {
-          alert(errorMsg);
-        }
-      }
-    } catch (error) {
-      console.error('❌ Error creating distributor:', error);
-      if (errEl) {
-        errEl.textContent = 'Network error while creating distributor.';
-        errEl.style.display = 'block';
-      } else {
-        alert('Network error while creating distributor.');
-      }
-    }
+    return;
   }
 
-  // ===== MOBILE CAMERA BARCODE SCANNER SYSTEM =====
-  _ensureZXingLoaded() {
-    return new Promise((resolve) => {
-      if (window.ZXing) return resolve(true);
-      const script = document.createElement('script');
-      script.src = 'https://unpkg.com/@zxing/library@latest/umd/index.min.js';
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.head.appendChild(script);
+  try {
+    const response = await fetch(`${this.API_URL}/distributors`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, mobile })
     });
+
+    const result = await response.json();
+
+    if (response.ok) {
+      this.closeAddDistributorModal();
+      alert(`✅ Distributor "${name}" created successfully!`);
+      await this.loadDistributorsFromStorage();
+      await this.renderPage('admin-distributors');
+    } else {
+      const errorMsg = result.error || 'Failed to create distributor.';
+      if (errEl) {
+        errEl.textContent = errorMsg;
+        errEl.style.display = 'block';
+      } else {
+        alert(errorMsg);
+      }
+    }
+  } catch (error) {
+    console.error('❌ Error creating distributor:', error);
+    if (errEl) {
+      errEl.textContent = 'Network error while creating distributor.';
+      errEl.style.display = 'block';
+    } else {
+      alert('Network error while creating distributor.');
+    }
   }
+}
+
+// ===== MOBILE CAMERA BARCODE SCANNER SYSTEM =====
+_ensureZXingLoaded() {
+  return new Promise((resolve) => {
+    if (window.ZXing) return resolve(true);
+    const script = document.createElement('script');
+    script.src = 'https://unpkg.com/@zxing/library@latest/umd/index.min.js';
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.head.appendChild(script);
+  });
+}
 
   async openMobileCameraBarcodeScanner(targetContext = 'pos') {
-    const existing = document.getElementById('cameraScannerModal');
-    if (existing) existing.remove();
+  const existing = document.getElementById('cameraScannerModal');
+  if (existing) existing.remove();
 
-    await this._ensureZXingLoaded();
+  await this._ensureZXingLoaded();
 
-    const modalHTML = `
+  const modalHTML = `
       <div id="cameraScannerModal" style="position:fixed; inset:0; background:rgba(15,23,42,0.85); backdrop-filter:blur(8px); z-index:99999; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:16px;">
         <div style="background:#ffffff; border-radius:20px; width:100%; max-width:500px; padding:20px; box-shadow:0 25px 50px -12px rgba(0,0,0,0.5); position:relative; overflow:hidden;">
           
@@ -13322,185 +13598,185 @@ class OwnerPortalApp {
         }
       </style>
     `;
-    document.body.insertAdjacentHTML('beforeend', modalHTML);
+  document.body.insertAdjacentHTML('beforeend', modalHTML);
 
-    this.activeCameraContext = targetContext;
-    this.currentFacingMode = this.currentFacingMode || 'environment';
+  this.activeCameraContext = targetContext;
+  this.currentFacingMode = this.currentFacingMode || 'environment';
 
-    this.startCameraStream();
-  }
+  this.startCameraStream();
+}
 
   async startCameraStream() {
-    const video = document.getElementById('barcodeScannerVideo');
-    if (!video) return;
+  const video = document.getElementById('barcodeScannerVideo');
+  if (!video) return;
 
-    try {
-      if (this.cameraMediaStream) {
-        this.cameraMediaStream.getTracks().forEach(t => t.stop());
-      }
-
-      this.cameraMediaStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: this.currentFacingMode, width: { ideal: 1280 }, height: { ideal: 720 } }
-      });
-      video.srcObject = this.cameraMediaStream;
-
-      if (window.ZXing) {
-        if (!this.zxingReader) {
-          this.zxingReader = new ZXing.BrowserMultiFormatReader();
-        }
-        this.zxingReader.decodeFromVideoDevice(undefined, 'barcodeScannerVideo', (result, err) => {
-          if (result && result.getText()) {
-            this.handleCameraScannedCode(result.getText());
-          }
-        });
-      } else if ('BarcodeDetector' in window) {
-        const detector = new BarcodeDetector({ formats: ['code_128', 'code_39', 'ean_13', 'ean_8', 'qr_code'] });
-        const scanFrame = async () => {
-          if (!this.cameraMediaStream) return;
-          try {
-            const barcodes = await detector.detect(video);
-            if (barcodes.length > 0) {
-              this.handleCameraScannedCode(barcodes[0].rawValue);
-            }
-          } catch (e) { }
-          if (document.getElementById('cameraScannerModal')) {
-            requestAnimationFrame(scanFrame);
-          }
-        };
-        requestAnimationFrame(scanFrame);
-      }
-    } catch (err) {
-      console.error('Camera access error:', err);
-      alert('⚠️ Camera access denied or camera device unavailable. Please allow camera permissions in browser settings.');
-      this.closeMobileCameraBarcodeScanner();
-    }
-  }
-
-  handleCameraScannedCode(scannedCode) {
-    const code = (scannedCode || '').trim();
-    if (!code) return;
-
-    const now = Date.now();
-    if (this._lastCameraScanCode === code && (now - (this._lastCameraScanTime || 0)) < 1500) {
-      return;
-    }
-    this._lastCameraScanCode = code;
-    this._lastCameraScanTime = now;
-
-    this._playScanBeep();
-
-    const feedback = document.getElementById('cameraScannerFeedback');
-    if (feedback) {
-      feedback.style.display = 'block';
-      feedback.textContent = `✅ Scanned Barcode: ${code}`;
-      setTimeout(() => { if (feedback) feedback.style.display = 'none'; }, 1400);
-    }
-
-    if (this.activeCameraContext === 'pos') {
-      const input = document.getElementById('posSearchInput');
-      if (input) input.value = code;
-      this.handlePOSBarcodeScan(code);
-    } else if (this.activeCameraContext === 'tracking') {
-      const input = document.getElementById('globalScanInput');
-      if (input) input.value = code;
-      this.lookupBarcode(code);
-      this.closeMobileCameraBarcodeScanner();
-    } else if (this.activeCameraContext === 'tracking-form') {
-      const input = document.getElementById('barcodeScanInput');
-      if (input) input.value = code;
-      this.lookupBarcode(code);
-      this.closeMobileCameraBarcodeScanner();
-    } else if (this.activeCameraContext === 'display-search') {
-      this.stockSearch = code;
-      this.renderPage('admin-display-stock');
-      this.closeMobileCameraBarcodeScanner();
-    } else if (this.activeCameraContext === 'spare-search') {
-      this.searchSpareParts(code);
-      this.closeMobileCameraBarcodeScanner();
-    } else if (this.activeCameraContext === 'display-form') {
-      const input = document.getElementById('stk_barcode');
-      if (input) {
-        input.value = code;
-        this._renderDisplayStockFormBarcode(code);
-      }
-      this.closeMobileCameraBarcodeScanner();
-    } else if (this.activeCameraContext === 'spare-form') {
-      const input = document.getElementById('sp_partId');
-      if (input) {
-        input.value = code;
-        this._renderSparePartsFormBarcode(code);
-      }
-      this.closeMobileCameraBarcodeScanner();
-    } else if (this.activeCameraContext === 'sale-barcode') {
-      const input = document.getElementById('sale_barcode_scan');
-      if (input) input.value = code;
-      this.addSaleItemByBarcode(code);
-      this.closeMobileCameraBarcodeScanner();
-    } else if (this.activeCameraContext === 'tracking-field-scan') {
-      const fieldId = this._pendingScanFieldId;
-      if (fieldId) {
-        const input = document.getElementById(fieldId);
-        if (input) {
-          input.value = code;
-          input.style.background = '#d1fae5';
-          setTimeout(() => { input.style.background = ''; }, 800);
-        }
-        this._pendingScanFieldId = null;
-      }
-      this.closeMobileCameraBarcodeScanner();
-    } else if (this.activeCameraContext && this.activeCameraContext.startsWith('purchase-row-')) {
-      const idx = parseInt(this.activeCameraContext.replace('purchase-row-', ''), 10);
-      this.closeMobileCameraBarcodeScanner();
-      this._applyPurchaseRowScan(idx, code);
-    } else if (this.activeCameraContext === 'full-products') {
-      this._fullProductSearch = code;
-      this.closeMobileCameraBarcodeScanner();
-      this._fullProductScanEnter();
-    }
-  }
-
-  switchCameraFacingMode() {
-    this.currentFacingMode = this.currentFacingMode === 'environment' ? 'user' : 'environment';
-    this.startCameraStream();
-  }
-
-  closeMobileCameraBarcodeScanner() {
-    if (this.zxingReader) {
-      try { this.zxingReader.reset(); } catch (e) { }
-    }
+  try {
     if (this.cameraMediaStream) {
       this.cameraMediaStream.getTracks().forEach(t => t.stop());
-      this.cameraMediaStream = null;
     }
-    const modal = document.getElementById('cameraScannerModal');
-    if (modal) modal.remove();
+
+    this.cameraMediaStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: this.currentFacingMode, width: { ideal: 1280 }, height: { ideal: 720 } }
+    });
+    video.srcObject = this.cameraMediaStream;
+
+    if (window.ZXing) {
+      if (!this.zxingReader) {
+        this.zxingReader = new ZXing.BrowserMultiFormatReader();
+      }
+      this.zxingReader.decodeFromVideoDevice(undefined, 'barcodeScannerVideo', (result, err) => {
+        if (result && result.getText()) {
+          this.handleCameraScannedCode(result.getText());
+        }
+      });
+    } else if ('BarcodeDetector' in window) {
+      const detector = new BarcodeDetector({ formats: ['code_128', 'code_39', 'ean_13', 'ean_8', 'qr_code'] });
+      const scanFrame = async () => {
+        if (!this.cameraMediaStream) return;
+        try {
+          const barcodes = await detector.detect(video);
+          if (barcodes.length > 0) {
+            this.handleCameraScannedCode(barcodes[0].rawValue);
+          }
+        } catch (e) { }
+        if (document.getElementById('cameraScannerModal')) {
+          requestAnimationFrame(scanFrame);
+        }
+      };
+      requestAnimationFrame(scanFrame);
+    }
+  } catch (err) {
+    console.error('Camera access error:', err);
+    alert('⚠️ Camera access denied or camera device unavailable. Please allow camera permissions in browser settings.');
+    this.closeMobileCameraBarcodeScanner();
+  }
+}
+
+handleCameraScannedCode(scannedCode) {
+  const code = (scannedCode || '').trim();
+  if (!code) return;
+
+  const now = Date.now();
+  if (this._lastCameraScanCode === code && (now - (this._lastCameraScanTime || 0)) < 1500) {
+    return;
+  }
+  this._lastCameraScanCode = code;
+  this._lastCameraScanTime = now;
+
+  this._playScanBeep();
+
+  const feedback = document.getElementById('cameraScannerFeedback');
+  if (feedback) {
+    feedback.style.display = 'block';
+    feedback.textContent = `✅ Scanned Barcode: ${code}`;
+    setTimeout(() => { if (feedback) feedback.style.display = 'none'; }, 1400);
   }
 
-  _playScanBeep() {
-    try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = 1200;
-      gain.gain.value = 0.1;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.1);
-    } catch (e) { }
+  if (this.activeCameraContext === 'pos') {
+    const input = document.getElementById('posSearchInput');
+    if (input) input.value = code;
+    this.handlePOSBarcodeScan(code);
+  } else if (this.activeCameraContext === 'tracking') {
+    const input = document.getElementById('globalScanInput');
+    if (input) input.value = code;
+    this.lookupBarcode(code);
+    this.closeMobileCameraBarcodeScanner();
+  } else if (this.activeCameraContext === 'tracking-form') {
+    const input = document.getElementById('barcodeScanInput');
+    if (input) input.value = code;
+    this.lookupBarcode(code);
+    this.closeMobileCameraBarcodeScanner();
+  } else if (this.activeCameraContext === 'display-search') {
+    this.stockSearch = code;
+    this.renderPage('admin-display-stock');
+    this.closeMobileCameraBarcodeScanner();
+  } else if (this.activeCameraContext === 'spare-search') {
+    this.searchSpareParts(code);
+    this.closeMobileCameraBarcodeScanner();
+  } else if (this.activeCameraContext === 'display-form') {
+    const input = document.getElementById('stk_barcode');
+    if (input) {
+      input.value = code;
+      this._renderDisplayStockFormBarcode(code);
+    }
+    this.closeMobileCameraBarcodeScanner();
+  } else if (this.activeCameraContext === 'spare-form') {
+    const input = document.getElementById('sp_partId');
+    if (input) {
+      input.value = code;
+      this._renderSparePartsFormBarcode(code);
+    }
+    this.closeMobileCameraBarcodeScanner();
+  } else if (this.activeCameraContext === 'sale-barcode') {
+    const input = document.getElementById('sale_barcode_scan');
+    if (input) input.value = code;
+    this.addSaleItemByBarcode(code);
+    this.closeMobileCameraBarcodeScanner();
+  } else if (this.activeCameraContext === 'tracking-field-scan') {
+    const fieldId = this._pendingScanFieldId;
+    if (fieldId) {
+      const input = document.getElementById(fieldId);
+      if (input) {
+        input.value = code;
+        input.style.background = '#d1fae5';
+        setTimeout(() => { input.style.background = ''; }, 800);
+      }
+      this._pendingScanFieldId = null;
+    }
+    this.closeMobileCameraBarcodeScanner();
+  } else if (this.activeCameraContext && this.activeCameraContext.startsWith('purchase-row-')) {
+    const idx = parseInt(this.activeCameraContext.replace('purchase-row-', ''), 10);
+    this.closeMobileCameraBarcodeScanner();
+    this._applyPurchaseRowScan(idx, code);
+  } else if (this.activeCameraContext === 'full-products') {
+    this._fullProductSearch = code;
+    this.closeMobileCameraBarcodeScanner();
+    this._fullProductScanEnter();
   }
+}
 
-  // Utility helper for safe HTML escaping
-  escapeHtml(str) {
-    if (!str) return '';
-    return String(str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#039;");
+switchCameraFacingMode() {
+  this.currentFacingMode = this.currentFacingMode === 'environment' ? 'user' : 'environment';
+  this.startCameraStream();
+}
+
+closeMobileCameraBarcodeScanner() {
+  if (this.zxingReader) {
+    try { this.zxingReader.reset(); } catch (e) { }
   }
+  if (this.cameraMediaStream) {
+    this.cameraMediaStream.getTracks().forEach(t => t.stop());
+    this.cameraMediaStream = null;
+  }
+  const modal = document.getElementById('cameraScannerModal');
+  if (modal) modal.remove();
+}
+
+_playScanBeep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 1200;
+    gain.gain.value = 0.1;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.1);
+  } catch (e) { }
+}
+
+// Utility helper for safe HTML escaping
+escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
 }
 
 // Initialize Owner Portal App
