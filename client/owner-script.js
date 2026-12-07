@@ -2181,8 +2181,8 @@ class OwnerPortalApp {
             style="background:#10b981; color:#fff; border:none; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">🔍</button>
         </div>
 
-        <!-- Row 2: Contact, Customer Name, Device, Address -->
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:10px; margin-bottom:10px;">
+        <!-- Row 2: Contact, Customer Name, Device, Address, Issue Description -->
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr 2fr; gap:10px; margin-bottom:10px;">
           <div class="form-field">
             <label class="form-label" style="font-size:11px; margin-bottom:3px;">Contact</label>
             <input type="tel" class="input" placeholder="Contact number" id="newTrackingContact" style="padding:7px 10px; font-size:13px;">
@@ -2199,13 +2199,17 @@ class OwnerPortalApp {
             <label class="form-label" style="font-size:11px; margin-bottom:3px;">Address</label>
             <input type="text" class="input" placeholder="Customer address" id="newTrackingAddress" style="padding:7px 10px; font-size:13px;">
           </div>
+          <div class="form-field">
+            <label class="form-label" style="font-size:11px; margin-bottom:3px;">Issue Description *</label>
+            <textarea class="input" placeholder="Describe the issue..." id="newTrackingIssue" rows="2" style="padding:7px 10px; font-size:13px; resize:vertical; width:100%;"></textarea>
+          </div>
         </div>
 
-        <!-- Row 3: Status, Issue -->
-        <div style="display:grid; grid-template-columns:1fr 2fr; gap:10px; margin-bottom:10px;">
+        <!-- Row 3: Initial Status -->
+        <div style="margin-bottom:10px;">
           <div class="form-field">
             <label class="form-label" style="font-size:11px; margin-bottom:3px;">Initial Status</label>
-            <select class="input" id="newTrackingStatus" style="background-color:rgba(51,65,85,0.5); color:#f8fafc; padding:7px 10px; font-size:13px;">
+            <select class="input" id="newTrackingStatus" style="background-color:rgba(51,65,85,0.5); color:#f8fafc; padding:7px 10px; font-size:13px; max-width:280px;">
               <option value="Received">📥 Received</option>
               <option value="Diagnostics">🔍 Diagnostics</option>
               <option value="Return">↩️ Return</option>
@@ -2216,10 +2220,6 @@ class OwnerPortalApp {
               <option value="Completed">🎉 Completed</option>
               <option value="Delivered">🚀 Delivered</option>
             </select>
-          </div>
-          <div class="form-field">
-            <label class="form-label" style="font-size:11px; margin-bottom:3px;">Issue Description *</label>
-            <textarea class="input" placeholder="Describe the issue..." id="newTrackingIssue" rows="2" style="padding:7px 10px; font-size:13px; resize:vertical;"></textarea>
           </div>
         </div>
 
@@ -2312,7 +2312,8 @@ class OwnerPortalApp {
         t.productName?.toLowerCase().includes(searchTerm) ||
         t.deviceModel?.toLowerCase().includes(searchTerm) ||
         t.contact?.toLowerCase().includes(searchTerm) ||
-        t.address?.toLowerCase().includes(searchTerm)
+        t.address?.toLowerCase().includes(searchTerm) ||
+        t.customerAddress?.toLowerCase().includes(searchTerm)
       );
     }
 
@@ -7691,6 +7692,34 @@ class OwnerPortalApp {
     }
 
     if (t) {
+      // If the tracking form is currently open, prefill it with this customer's info
+      const form = document.getElementById('trackingForm');
+      const formIsOpen = form && form.style.display !== 'none';
+      if (formIsOpen) {
+        // Fill contact details so owner can quickly create a new record for a returning customer
+        const setVal = (id, val) => { const el = document.getElementById(id); if (el && val) el.value = val; };
+        setVal('newTrackingContact',  t.contact || '');
+        setVal('newTrackingCustomer', t.customerName || '');
+        setVal('newTrackingDevice',   t.productName || t.deviceModel || '');
+        setVal('newTrackingAddress',  t.address || t.customerAddress || '');
+        // Clear scan input and highlight the filled fields
+        const scanInput = document.getElementById('barcodeScanInput');
+        if (scanInput) {
+          scanInput.value = '';
+          scanInput.style.border = '2px solid #10b981';
+          scanInput.placeholder = `✅ Filled from: ${t.customerName} (${t.qrId})`;
+          setTimeout(() => {
+            if (scanInput) {
+              scanInput.style.border = '1px solid #334155';
+              scanInput.placeholder = 'Scan or type barcode...';
+            }
+          }, 3000);
+        }
+        // Focus the QR ID field for a new entry
+        const qrField = document.getElementById('newTrackingQRId');
+        if (qrField) { qrField.value = ''; qrField.focus(); }
+        return;
+      }
       this.showTrackingLookupResult(t);
     } else {
       const scanInput = document.getElementById('globalScanInput') || document.getElementById('barcodeScanInput');
