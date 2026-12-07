@@ -227,6 +227,8 @@ const displayStockSchema = new mongoose.Schema({
   displayId:    { type: String, required: true },
   barcode:      { type: String, default: "" },
   stock:        { type: Number, default: 0 },
+  inputQty:     { type: Number, default: null },
+  emptyQty:     { type: Number, default: null },
   price:        { type: Number, default: null },
   ownerPrice:   { type: Number, default: null },
   customerPrice:{ type: Number, default: null },
@@ -241,6 +243,8 @@ const sparePartsSchema = new mongoose.Schema({
   partName:      { type: String, required: true },
   partId:        { type: String, required: true },
   stock:         { type: Number, default: 0 },
+  inputQty:      { type: Number, default: null },
+  emptyQty:      { type: Number, default: null },
   ownerPrice:    { type: Number, default: null },
   customerPrice: { type: Number, default: null },
   history:       { type: Array, default: [] }
@@ -1522,7 +1526,7 @@ app.post('/api/display-stock', async (req, res) => {
 
 app.put('/api/display-stock/:stockItemId', async (req, res) => {
   try {
-    const { displayName, displayId, barcode, price, ownerPrice, customerPrice, stock } = req.body;
+    const { displayName, displayId, barcode, price, ownerPrice, customerPrice, stock, inputQty, emptyQty } = req.body;
     const updateFields = {
       displayName,
       displayId,
@@ -1532,6 +1536,8 @@ app.put('/api/display-stock/:stockItemId', async (req, res) => {
       customerPrice: customerPrice ?? null
     };
     if (stock !== undefined) updateFields.stock = stock;
+    if (inputQty !== undefined) updateFields.inputQty = inputQty;
+    if (emptyQty !== undefined) updateFields.emptyQty = emptyQty;
     const item = await DisplayStock.findOneAndUpdate(
       { stockItemId: req.params.stockItemId },
       { $set: updateFields },
@@ -1661,9 +1667,11 @@ app.post('/api/spare-parts', async (req, res) => {
 
 app.put('/api/spare-parts/:partItemId', async (req, res) => {
   try {
-    const { partName, partId, ownerPrice, customerPrice, stock } = req.body;
+    const { partName, partId, ownerPrice, customerPrice, stock, inputQty, emptyQty } = req.body;
     const updateFields = { partName, partId, ownerPrice: ownerPrice ?? null, customerPrice: customerPrice ?? null };
     if (stock !== undefined) updateFields.stock = stock;
+    if (inputQty !== undefined) updateFields.inputQty = inputQty;
+    if (emptyQty !== undefined) updateFields.emptyQty = emptyQty;
     const item = await SpareParts.findOneAndUpdate(
       { partItemId: req.params.partItemId },
       { $set: updateFields },

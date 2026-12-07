@@ -1924,7 +1924,12 @@ class ManjulaMobilesApp {
           <p>Search through our extensive collection of mobile devices, accessories, and repair services</p>
           <div class="search-input-group">
             <input 
-              type="text" 
+              type="search" 
+              name="home_product_search"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
               class="input" 
               placeholder="Search products, accessories, services..." 
               id="productSearch"
@@ -2121,7 +2126,12 @@ class ManjulaMobilesApp {
           
           <div style="margin-top: 24px; display: flex; gap: 8px; width: 100%; box-sizing: border-box; flex-wrap: wrap;">
             <input 
-              type="text" 
+              type="search" 
+              name="catalog_product_search"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
               class="input" 
               placeholder="Search products..." 
               id="productSearch"
@@ -4355,7 +4365,12 @@ Thank you for choosing Manjula Mobile World!`);
 
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
             <input 
-              type="text" 
+              type="search" 
+              name="site_admin_search"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
               class="input" 
               placeholder="Search products..." 
               id="adminSearch"

@@ -1835,8 +1835,8 @@ class OwnerPortalApp {
             <!-- Row 1: Title + Income Widgets -->
             <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
               <div>
-                <h1 style="font-size: 36px; font-weight: 700; margin-bottom: 8px;">Tracking Management</h1>
-                <p style="color: #94a3b8;">Manage repair tracking records</p>
+                <h1 style="font-size: 36px; font-weight: 800; color: #ffffff; margin-bottom: 6px;">Tracking Management</h1>
+                <p style="color: #ffffff; font-weight: 700; opacity: 0.92;">Manage repair tracking records</p>
               </div>
               <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 <!-- Today's Income widget -->
@@ -1958,8 +1958,8 @@ class OwnerPortalApp {
         <div class="container">
           <button class="back-button" data-page="admin-tracking" style="margin-bottom:20px;">&#8592; Tracking</button>
           <div style="margin-bottom:28px;">
-            <h1 style="font-size:32px; font-weight:700; margin-bottom:4px;">📅 Daily Tracking Income</h1>
-            <p style="color:#94a3b8;">Repair income grouped by the actual payment date</p>
+            <h1 style="font-size:32px; font-weight:800; color:#ffffff; margin-bottom:4px;">📅 Daily Tracking Income</h1>
+            <p style="color:#ffffff; font-weight:700; opacity:0.92;">Repair income grouped by the actual payment date</p>
           </div>
 
           ${sortedKeys.length === 0 ? `
@@ -2130,8 +2130,8 @@ class OwnerPortalApp {
           <button class="back-button" data-page="admin-tracking" style="margin-bottom:20px;">&#8592; Tracking</button>
           <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px; margin-bottom:28px;">
             <div>
-              <h1 style="font-size:32px; font-weight:700; margin-bottom:4px;">📆 Monthly Tracking Income</h1>
-              <p style="color:#94a3b8;">Repair income grouped by month — actual payment dates</p>
+              <h1 style="font-size:32px; font-weight:800; color:#ffffff; margin-bottom:4px;">📆 Monthly Tracking Income</h1>
+              <p style="color:#ffffff; font-weight:700; opacity:0.92;">Repair income grouped by month — actual payment dates</p>
             </div>
             <!-- Date range filter + Print -->
             <div style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); border-radius:12px; padding:14px 18px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
@@ -2568,7 +2568,7 @@ class OwnerPortalApp {
             name="tracking_search"
             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
             placeholder="🔍 Search by customer name, QR ID, device, phone or address..."
-            style="width: 100%; padding: 12px 16px; background: rgba(30, 41, 59, 0.5); border: 2px solid #334155; border-radius: 8px; color: white; font-size: 14px;"
+            style="width: 100%; padding: 12px 16px; background: rgba(30, 41, 59, 0.5); border: 2px solid #334155; border-radius: 8px; color: #ffffff; font-size: 14px; font-weight: 700;"
             value="${this.escapeHtml(this.trackingSearch || '')}"
           >
         </div>
@@ -2578,42 +2578,42 @@ class OwnerPortalApp {
           <button 
             class="filter-btn ${filterStatus === 'all' ? 'active' : ''}"
             data-filter="all"
-            style="padding: 10px 20px; border-radius: 8px; border: 2px solid ${filterStatus === 'all' ? '#10b981' : '#334155'}; background: ${filterStatus === 'all' ? '#10b981' : 'rgba(30, 41, 59, 0.5)'}; color: white; cursor: pointer; font-weight: 600; transition: all 0.3s;"
+            style="padding: 10px 20px; border-radius: 8px; border: 2px solid ${filterStatus === 'all' ? '#10b981' : '#334155'}; background: ${filterStatus === 'all' ? '#10b981' : 'rgba(30, 41, 59, 0.5)'}; color: #ffffff; cursor: pointer; font-weight: 700; transition: all 0.3s;"
           >
             📋 All (${this.trackingData.length})
           </button>
           <button 
             class="filter-btn ${filterStatus === 'Received' ? 'active' : ''}"
             data-filter="Received"
-            style="padding: 10px 20px; border-radius: 8px; border: 2px solid ${filterStatus === 'Received' ? '#3b82f6' : '#334155'}; background: ${filterStatus === 'Received' ? '#3b82f6' : 'rgba(30, 41, 59, 0.5)'}; color: white; cursor: pointer; font-weight: 600; transition: all 0.3s;"
+            style="padding: 10px 20px; border-radius: 8px; border: 2px solid ${filterStatus === 'Received' ? '#3b82f6' : '#334155'}; background: ${filterStatus === 'Received' ? '#3b82f6' : 'rgba(30, 41, 59, 0.5)'}; color: #ffffff; cursor: pointer; font-weight: 700; transition: all 0.3s;"
           >
             📥 Received (${this.trackingData.filter(t => t.status === 'Received').length})
           </button>
           <button 
             class="filter-btn ${filterStatus === 'Return' ? 'active' : ''}"
             data-filter="Return"
-            style="padding: 10px 20px; border-radius: 8px; border: 2px solid ${filterStatus === 'Return' ? '#ef4444' : '#334155'}; background: ${filterStatus === 'Return' ? '#ef4444' : 'rgba(30, 41, 59, 0.5)'}; color: white; cursor: pointer; font-weight: 600; transition: all 0.3s;"
+            style="padding: 10px 20px; border-radius: 8px; border: 2px solid ${filterStatus === 'Return' ? '#ef4444' : '#334155'}; background: ${filterStatus === 'Return' ? '#ef4444' : 'rgba(30, 41, 59, 0.5)'}; color: #ffffff; cursor: pointer; font-weight: 700; transition: all 0.3s;"
           >
             ↩️ Return (${this.trackingData.filter(t => t.status === 'Return').length})
           </button>
           <button 
             class="filter-btn ${filterStatus === 'Ready for Pickup' ? 'active' : ''}"
             data-filter="Ready for Pickup"
-            style="padding: 10px 20px; border-radius: 8px; border: 2px solid ${filterStatus === 'Ready for Pickup' ? '#f59e0b' : '#334155'}; background: ${filterStatus === 'Ready for Pickup' ? '#f59e0b' : 'rgba(30, 41, 59, 0.5)'}; color: white; cursor: pointer; font-weight: 600; transition: all 0.3s;"
+            style="padding: 10px 20px; border-radius: 8px; border: 2px solid ${filterStatus === 'Ready for Pickup' ? '#f59e0b' : '#334155'}; background: ${filterStatus === 'Ready for Pickup' ? '#f59e0b' : 'rgba(30, 41, 59, 0.5)'}; color: #ffffff; cursor: pointer; font-weight: 700; transition: all 0.3s;"
           >
             📢 Ready for Pickup (${this.trackingData.filter(t => t.status === 'Ready for Pickup').length})
           </button>
           <button 
             class="filter-btn ${filterStatus === 'Completed' ? 'active' : ''}"
             data-filter="Completed"
-            style="padding: 10px 20px; border-radius: 8px; border: 2px solid ${filterStatus === 'Completed' ? '#10b981' : '#334155'}; background: ${filterStatus === 'Completed' ? '#10b981' : 'rgba(30, 41, 59, 0.5)'}; color: white; cursor: pointer; font-weight: 600; transition: all 0.3s;"
+            style="padding: 10px 20px; border-radius: 8px; border: 2px solid ${filterStatus === 'Completed' ? '#10b981' : '#334155'}; background: ${filterStatus === 'Completed' ? '#10b981' : 'rgba(30, 41, 59, 0.5)'}; color: #ffffff; cursor: pointer; font-weight: 700; transition: all 0.3s;"
           >
             🎉 Completed (${this.trackingData.filter(t => t.status === 'Completed').length})
           </button>
           <button 
             class="filter-btn ${filterStatus === 'Delivered' ? 'active' : ''}"
             data-filter="Delivered"
-            style="padding: 10px 20px; border-radius: 8px; border: 2px solid ${filterStatus === 'Delivered' ? '#2563eb' : '#334155'}; background: ${filterStatus === 'Delivered' ? '#2563eb' : 'rgba(30, 41, 59, 0.5)'}; color: white; cursor: pointer; font-weight: 600; transition: all 0.3s;"
+            style="padding: 10px 20px; border-radius: 8px; border: 2px solid ${filterStatus === 'Delivered' ? '#2563eb' : '#334155'}; background: ${filterStatus === 'Delivered' ? '#2563eb' : 'rgba(30, 41, 59, 0.5)'}; color: #ffffff; cursor: pointer; font-weight: 700; transition: all 0.3s;"
           >
             � Delivered (${this.trackingData.filter(t => t.status === 'Delivered').length})
           </button>
@@ -2621,9 +2621,9 @@ class OwnerPortalApp {
         
         <!-- Results Count -->
         <div style="margin-bottom: 24px; display: flex; gap: 16px; align-items: center;">
-          <h3 style="color: #e2e8f0; margin: 0;">
+          <h3 style="color: #ffffff; font-weight: 800; margin: 0;">
             ${filterStatus === 'all' ? 'All' : filterStatus} Tracking Records 
-            <span style="color: #10b981;">(${filteredTracking.length})</span>
+            <span style="color: #dcfce7;">(${filteredTracking.length})</span>
           </h3>
           ${searchTerm ? `<span style="color: #f59e0b; font-size: 14px;">Searching: "${searchTerm}"</span>` : ''}
         </div>
@@ -2645,17 +2645,17 @@ class OwnerPortalApp {
 
   renderTrackingCard(tracking) {
     const statusColors = {
-      'Received': '#3b82f6',
-      'Diagnostics': '#8b5cf6',
-      'Return': '#ef4444',
-      'In Progress': '#f59e0b',
-      'Parts Ordered': '#ec4899',
-      'Quality Check': '#06b6d4',
-      'Ready for Pickup': '#f59e0b',
-      'Completed': '#10b981',
-      'Delivered': '#2563eb'
+      'Received': '#2563eb',
+      'Diagnostics': '#7c3aed',
+      'Return': '#dc2626',
+      'In Progress': '#d97706',
+      'Parts Ordered': '#db2777',
+      'Quality Check': '#0891b2',
+      'Ready for Pickup': '#d97706',
+      'Completed': '#059669',
+      'Delivered': '#1d4ed8'
     };
-    const statusColor = statusColors[tracking.status] || '#10b981';
+    const statusColor = statusColors[tracking.status] || '#059669';
     const bcId = `bc_card_${tracking.qrId.replace(/[^a-zA-Z0-9]/g, '_')}`;
 
     // Schedule barcode render after this HTML is injected into DOM
@@ -2681,33 +2681,33 @@ class OwnerPortalApp {
       <div class="admin-tracking-card" style="background-color: rgba(30, 41, 59, 0.5); border: 1px solid #334155; border-radius: 8px; padding: 12px; max-width: 300px;">
 
         <!-- Barcode at top — scan this to lookup details -->
-        <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:6px; padding:6px 4px; margin-bottom:10px; text-align:center; width:100%; cursor:pointer; overflow:hidden; height:120px; display:flex; flex-direction:column; align-items:center; justify-content:center;"
+        <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:6px 4px; margin-bottom:10px; text-align:center; width:100%; cursor:pointer; overflow:hidden; height:120px; display:flex; flex-direction:column; align-items:center; justify-content:center;"
              onclick="app.showTrackingLookupResult(app.trackingData.find(t=>t.qrId==='${tracking.qrId}'))"
              title="Click or scan to view full details">
           <svg id="${bcId}" style="display:none; width:100%; height:100px;"></svg>
-          <div style="font-size:9px; color:#94a3b8; margin-top:2px;">📷 Scan or click to view details</div>
+          <div style="font-size:10px; color:#334155; font-weight:700; margin-top:2px;">📷 Scan or click to view details</div>
         </div>
 
         <!-- Status Badge -->
         <div style="margin-bottom: 10px;">
-          <span style="display: inline-block; font-size: 10px; padding: 4px 8px; border-radius: 4px; background: rgba(16, 185, 129, 0.2); color: ${statusColor}; border: 1px solid ${statusColor};">
+          <span style="display: inline-block; font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 6px; background: ${statusColor}; color: #ffffff; letter-spacing: 0.3px;">
             ${this.getStatusEmoji(tracking.status)} ${tracking.status}
           </span>
         </div>
         
         <!-- QR ID -->
-        <h3 style="margin-bottom: 6px; font-size: 14px; font-weight: 600; color: #f8fafc;">QR: ${tracking.qrId}</h3>
+        <h3 style="margin-bottom: 6px; font-size: 16px; font-weight: 800; color: #ffffff;">QR: ${tracking.qrId}</h3>
         
         <!-- Customer & Device -->
-        <div style="color: #94a3b8; font-size: 11px; margin-bottom: 8px;">
-          ${tracking.customerName} • ${tracking.productName}
+        <div style="color: #ffffff; font-size: 13px; font-weight: 700; margin-bottom: 8px;">
+          ${this.escapeHtml(tracking.customerName || '')} • ${this.escapeHtml(tracking.productName || tracking.deviceModel || '')}
         </div>
         
         <!-- Contact -->
-        ${tracking.contact ? `<div style="color:#94a3b8; font-size:10px; margin-bottom:6px;">📞 ${tracking.contact}</div>` : ''}
+        ${tracking.contact ? `<div style="color:#f8fafc; font-size:12px; font-weight:700; margin-bottom:6px;">📞 ${this.escapeHtml(tracking.contact)}</div>` : ''}
 
         <!-- Dates -->
-        <div style="color: #94a3b8; font-size: 10px; margin-bottom: 8px;">
+        <div style="color: #e2e8f0; font-size: 12px; font-weight: 700; margin-bottom: 8px; line-height: 1.5;">
           📅 ${tracking.createdAt}
           ${tracking.completedAt ? `<br>✅ Completed: ${tracking.completedAt}` : ''}
           ${tracking.deliveredAt ? `<br>🚀 Delivered: ${tracking.deliveredAt}` : ''}
@@ -2715,7 +2715,7 @@ class OwnerPortalApp {
         </div>
         
         ${tracking.status === 'Return' ? `
-        <div style="background:#fef2f2; border:1px solid #fca5a5; border-radius:6px; padding:6px 10px; margin-bottom:8px; font-size:11px; font-weight:700; color:#dc2626; text-align:center;">
+        <div style="background:#fef2f2; border:1px solid #fca5a5; border-radius:6px; padding:6px 10px; margin-bottom:8px; font-size:12px; font-weight:800; color:#dc2626; text-align:center;">
           ↩️ DEVICE RETURNED TO CUSTOMER
         </div>` : ''}
         
@@ -2723,40 +2723,40 @@ class OwnerPortalApp {
         ${tracking.amount ? `
         <div style="margin-bottom: 8px; display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
           ${this.trackingAmountUnlocked ? `
-            <span style="font-weight: 700; color: #10b981; font-size: 14px;">₹${Number(tracking.amount).toLocaleString()}</span>
-            <span style="color: #94a3b8; font-size: 10px;">Full Price</span>
+            <span style="font-weight: 800; color: #34d399; font-size: 15px;">₹${Number(tracking.amount).toLocaleString()}</span>
+            <span style="color: #e2e8f0; font-size: 11px; font-weight: 700;">Full Price</span>
             ${Number(tracking.discount) > 0 ? `
-              <span style="color:#fbbf24; font-size:11px; font-weight:700;">Disc: ₹${Number(tracking.discount).toLocaleString()}</span>
-              <span style="color:#34d399; font-size:12px; font-weight:700;">Net: ₹${(Number(tracking.amount) - Number(tracking.discount)).toLocaleString()}</span>
+              <span style="color:#fbbf24; font-size:12px; font-weight:800;">Disc: ₹${Number(tracking.discount).toLocaleString()}</span>
+              <span style="color:#4ade80; font-size:13px; font-weight:800;">Net: ₹${(Number(tracking.amount) - Number(tracking.discount)).toLocaleString()}</span>
             ` : ''}
             ${Number(tracking.advanceAmount) > 0 ? `
-              <span style="color:#f59e0b; font-size:11px; font-weight:700;">Adv: ₹${Number(tracking.advanceAmount).toLocaleString()}</span>
-              <span style="color:#f87171; font-size:11px; font-weight:700;">Bal: ₹${Number(tracking.balanceAmount || (tracking.amount - tracking.discount - tracking.advanceAmount)).toLocaleString()}</span>
+              <span style="color:#fbbf24; font-size:12px; font-weight:800;">Adv: ₹${Number(tracking.advanceAmount).toLocaleString()}</span>
+              <span style="color:#fca5a5; font-size:12px; font-weight:800;">Bal: ₹${Number(tracking.balanceAmount || (tracking.amount - tracking.discount - tracking.advanceAmount)).toLocaleString()}</span>
             ` : ''}
-          ` : `<span style="color:#94a3b8; font-family:monospace; font-size:14px; letter-spacing:2px;">₹ ••••</span><span style="color:#64748b; font-size:10px; margin-left:2px;">🔒 locked</span>`}
+          ` : `<span style="color:#f8fafc; font-family:monospace; font-size:14px; font-weight:800; letter-spacing:2px;">₹ ••••</span><span style="color:#fbbf24; font-size:11px; font-weight:700; margin-left:4px;">🔒 locked</span>`}
         </div>
         ` : ''}
-        ${tracking.address ? `<div style="color:#94a3b8; font-size:10px; margin-bottom:6px;">📍 ${tracking.address}</div>` : ''}
-        <div style="display:flex; gap:12px; margin-bottom:6px; font-size:10px; flex-wrap:wrap;">
-          <span style="color:${tracking.dateIn ? '#10b981' : '#475569'};">📥 In: <strong>${tracking.dateIn || '—'}</strong></span>
-          <span style="color:${tracking.dateOut ? '#f59e0b' : '#475569'};">📤 Out: <strong>${tracking.dateOut || '—'}</strong></span>
+        ${tracking.address ? `<div style="color:#f8fafc; font-size:12px; font-weight:700; margin-bottom:6px;">📍 ${this.escapeHtml(tracking.address)}</div>` : ''}
+        <div style="display:flex; gap:12px; margin-bottom:8px; font-size:12px; font-weight:700; flex-wrap:wrap;">
+          <span style="color:${tracking.dateIn ? '#86efac' : '#ffffff'};">📥 In: <strong>${tracking.dateIn || '—'}</strong></span>
+          <span style="color:${tracking.dateOut ? '#fde047' : '#ffffff'};">📤 Out: <strong>${tracking.dateOut || '—'}</strong></span>
         </div>
         
         <!-- Issue Description -->
-        <div style="margin-bottom: 10px; padding: 8px; background: rgba(51, 65, 85, 0.3); border-radius: 4px;">
-          <div style="color: #cbd5e1; font-size: 10px; line-height: 1.4; max-height: 40px; overflow: hidden; text-overflow: ellipsis;">
-            ${tracking.issue}
+        <div style="margin-bottom: 10px; padding: 8px 10px; background: rgba(51, 65, 85, 0.3); border-radius: 4px;">
+          <div style="color: #ffffff; font-size: 12px; font-weight: 700; line-height: 1.45; max-height: 42px; overflow: hidden; text-overflow: ellipsis;">
+            ${this.escapeHtml(tracking.issue || '')}
           </div>
         </div>
         
         <!-- Action Buttons -->
         <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-          <button onclick="app.showEditTrackingModal('${tracking.qrId}')" style="flex: 1; padding: 4px 8px; font-size: 11px; background:#f59e0b; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;">✏️ Edit</button>
-          <button class="btn btn-secondary" style="flex: 1; padding: 4px 8px; font-size: 11px;" data-action="edit-tracking" data-qr-id="${tracking.qrId}">🔄 Status</button>
-          <button class="btn" style="flex: 1; padding: 4px 8px; font-size: 11px; background: rgba(244, 63, 94, 0.1); color: #f87171; border: 1px solid #f87171; border-radius: 4px;" data-action="delete-tracking" data-qr-id="${tracking.qrId}">Delete</button>
-          <button onclick="app.printTrackingCard('${tracking.qrId}')" style="flex: 1; padding: 4px 8px; font-size: 11px; background: rgba(16,185,129,0.15); color: #10b981; border: 1px solid #10b981; border-radius: 4px; cursor: pointer; font-weight: 600;">🖨️ Print</button>
-          <button onclick="app.printTrackingLabel('${tracking.qrId}','${(tracking.customerName || '').replace(/'/g, "\\'")}','${((tracking.productName || tracking.deviceModel || '')).replace(/'/g, "\\'")}');" style="flex: 1; padding: 4px 8px; font-size: 11px; background: rgba(30,41,59,0.8); color: #e2e8f0; border: 1px solid #475569; border-radius: 4px; cursor: pointer; font-weight: 600;">🏷️ Label</button>
-          <button onclick="app.printTSCLabel('${tracking.qrId}','${(tracking.customerName || '').replace(/'/g, "\\'")}','${((tracking.productName || tracking.deviceModel || '')).replace(/'/g, "\\'")}');" style="flex: 1; padding: 4px 8px; font-size: 11px; background: rgba(234,88,12,0.15); color: #fb923c; border: 1px solid #fb923c; border-radius: 4px; cursor: pointer; font-weight: 600;">🖶 TSC</button>
+          <button onclick="app.showEditTrackingModal('${tracking.qrId}')" style="flex: 1; padding: 6px 8px; font-size: 12px; background:#f59e0b; color:#ffffff; border:none; border-radius:6px; cursor:pointer; font-weight: 800;">✏️ Edit</button>
+          <button class="btn btn-secondary" style="flex: 1; padding: 6px 8px; font-size: 12px; font-weight: 800;" data-action="edit-tracking" data-qr-id="${tracking.qrId}">🔄 Status</button>
+          <button class="btn" style="flex: 1; padding: 6px 8px; font-size: 12px; font-weight: 800; background: #dc2626; color: #ffffff; border: none; border-radius: 6px;" data-action="delete-tracking" data-qr-id="${tracking.qrId}">Delete</button>
+          <button onclick="app.printTrackingCard('${tracking.qrId}')" style="flex: 1; padding: 6px 8px; font-size: 12px; background: #059669; color: #ffffff; border: none; border-radius: 6px; cursor: pointer; font-weight: 800;">🖨️ Print</button>
+          <button onclick="app.printTrackingLabel('${tracking.qrId}','${(tracking.customerName || '').replace(/'/g, "\\'")}','${((tracking.productName || tracking.deviceModel || '')).replace(/'/g, "\\'")}');" style="flex: 1; padding: 6px 8px; font-size: 12px; background: #334155; color: #ffffff; border: 1px solid #64748b; border-radius: 6px; cursor: pointer; font-weight: 800;">🏷️ Label</button>
+          <button onclick="app.printTSCLabel('${tracking.qrId}','${(tracking.customerName || '').replace(/'/g, "\\'")}','${((tracking.productName || tracking.deviceModel || '')).replace(/'/g, "\\'")}');" style="flex: 1; padding: 6px 8px; font-size: 12px; background: #ea580c; color: #ffffff; border: none; border-radius: 6px; cursor: pointer; font-weight: 800;">🖶 TSC</button>
         </div>
       </div>
     `
@@ -8475,11 +8475,11 @@ class OwnerPortalApp {
     if (existing) existing.remove();
 
     const statusColors = {
-      'Received': '#3b82f6', 'Diagnostics': '#8b5cf6', 'Return': '#ef4444',
-      'In Progress': '#f59e0b', 'Parts Ordered': '#ec4899', 'Quality Check': '#06b6d4',
-      'Ready for Pickup': '#f59e0b', 'Completed': '#10b981', 'Delivered': '#2563eb'
+      'Received': '#2563eb', 'Diagnostics': '#7c3aed', 'Return': '#dc2626',
+      'In Progress': '#d97706', 'Parts Ordered': '#db2777', 'Quality Check': '#0891b2',
+      'Ready for Pickup': '#d97706', 'Completed': '#059669', 'Delivered': '#1d4ed8'
     };
-    const sc = statusColors[t.status] || '#10b981';
+    const sc = statusColors[t.status] || '#059669';
     const bcModalId = `bc_modal_${t.qrId.replace(/[^a-zA-Z0-9]/g, '_')}`;
 
     const modal = `
@@ -8501,9 +8501,9 @@ class OwnerPortalApp {
 
           <!-- Status + QR -->
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
-            <span style="font-size:20px;font-weight:900;color:#f8fafc;font-family:monospace;">${t.qrId}</span>
-            <span style="padding:5px 14px;border-radius:20px;font-size:13px;font-weight:700;background:rgba(16,185,129,0.15);color:${sc};border:1px solid ${sc}40;">${t.status}</span>
-            ${t.status === 'Return' ? `<span style="background:#fef2f2;color:#dc2626;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:700;border:1px solid #fca5a5;">↩️ RETURNED</span>` : ''}
+            <span style="font-size:20px;font-weight:900;color:#ffffff;font-family:monospace;">${t.qrId}</span>
+            <span style="padding:5px 14px;border-radius:20px;font-size:13px;font-weight:800;background:${sc};color:#ffffff;border:none;">${t.status}</span>
+            ${t.status === 'Return' ? `<span style="background:#fef2f2;color:#dc2626;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:800;border:1px solid #fca5a5;">↩️ RETURNED</span>` : ''}
           </div>
 
           <!-- All Details -->
@@ -8521,14 +8521,14 @@ class OwnerPortalApp {
         ['↩️ Returned', t.returnedAt || '—'],
         ['🕒 Last Update', t.lastUpdated || '—'],
       ].filter(([, v]) => v !== '—' || ['👤 Customer', '📱 Device', '💰 Amount', '📅 Received'].some(l => l === [].toString())).map(([label, value], i) => `
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;padding:9px 14px;background:${i % 2 === 0 ? 'rgba(30,41,59,0.8)' : 'rgba(51,65,85,0.4)'};border-bottom:1px solid #334155;">
-                <span style="color:#94a3b8;font-size:12px;min-width:110px;">${label}</span>
-                <span style="font-weight:600;color:#f8fafc;text-align:right;max-width:55%;word-break:break-word;">${value}</span>
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;padding:9px 14px;background:${i % 2 === 0 ? '#0f172a' : '#1e293b'};border-bottom:1px solid #334155;">
+                <span style="color:#cbd5e1;font-size:12px;font-weight:700;min-width:110px;">${label}</span>
+                <span style="font-weight:800;color:#ffffff;text-align:right;max-width:55%;word-break:break-word;">${this.escapeHtml(value)}</span>
               </div>`).join('')}
             <!-- Issue — full display -->
-            <div style="padding:9px 14px;background:rgba(51,65,85,0.4);">
-              <div style="color:#94a3b8;font-size:12px;margin-bottom:4px;">🔧 Issue Description</div>
-              <div style="color:#e2e8f0;font-size:13px;line-height:1.5;">${t.issue || '—'}</div>
+            <div style="padding:9px 14px;background:#1e293b;">
+              <div style="color:#cbd5e1;font-size:12px;font-weight:700;margin-bottom:4px;">🔧 Issue Description</div>
+              <div style="color:#ffffff;font-size:13px;font-weight:700;line-height:1.5;">${this.escapeHtml(t.issue || '—')}</div>
             </div>
           </div>
 
