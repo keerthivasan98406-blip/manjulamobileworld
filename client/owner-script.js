@@ -2126,21 +2126,8 @@ class OwnerPortalApp {
           </div>
         </div>
 
-        <!-- Barcode scan lookup -->
-        <div style="background:rgba(16,185,129,0.1); border:1px solid #10b981; border-radius:8px; padding:8px 12px; margin-bottom:10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <span style="font-size:12px; font-weight:700; color:#10b981; white-space:nowrap;">📷 Scan:</span>
-          <input type="text" id="barcodeScanInput" placeholder="Scan or type barcode..."
-            style="flex:1; min-width:160px; padding:6px 10px; border:1px solid #334155; border-radius:6px; background:rgba(30,41,59,0.8); color:#fff; font-size:12px;"
-            oninput="app.handleBarcodeScan(this.value)"
-            onkeydown="if(event.key==='Enter'){app.lookupBarcode(this.value);}">
-          <button type="button" onclick="app.openMobileCameraBarcodeScanner('tracking-form')"
-            style="background:linear-gradient(135deg,#4f46e5,#3b82f6); color:#fff; border:none; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">📷 Camera</button>
-          <button onclick="app.lookupBarcode(document.getElementById('barcodeScanInput').value)"
-            style="background:#10b981; color:#fff; border:none; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">🔍</button>
-        </div>
-
-        <!-- Row 1: QR ID, Password, Contact, Customer -->
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:10px; margin-bottom:10px;">
+        <!-- Row 1: QR ID, Password, Est. Completion, Date In, Date Out, IMEI -->
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr 1fr 1fr; gap:10px; margin-bottom:10px;">
           <div class="form-field">
             <label class="form-label" style="font-size:11px; margin-bottom:3px;">QR ID *</label>
             <input type="text" class="input" id="newTrackingQRId" oninput="app._renderFormBarcode(this.value)" placeholder="Auto-generated" style="padding:7px 10px; font-size:13px;">
@@ -2148,22 +2135,6 @@ class OwnerPortalApp {
           <div class="form-field">
             <label class="form-label" style="font-size:11px; margin-bottom:3px;">Password *</label>
             <input type="text" class="input" placeholder="Password" id="newTrackingPassword" style="padding:7px 10px; font-size:13px;">
-          </div>
-          <div class="form-field">
-            <label class="form-label" style="font-size:11px; margin-bottom:3px;">Contact</label>
-            <input type="tel" class="input" placeholder="Contact number" id="newTrackingContact" style="padding:7px 10px; font-size:13px;">
-          </div>
-          <div class="form-field">
-            <label class="form-label" style="font-size:11px; margin-bottom:3px;">Customer Name *</label>
-            <input type="text" class="input" placeholder="Customer name" id="newTrackingCustomer" style="padding:7px 10px; font-size:13px;">
-          </div>
-        </div>
-
-        <!-- Row 2: Device, Est. Days, IMEI, Address -->
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:10px; margin-bottom:10px;">
-          <div class="form-field">
-            <label class="form-label" style="font-size:11px; margin-bottom:3px;">Device Model *</label>
-            <input type="text" class="input" placeholder="Device model" id="newTrackingDevice" style="padding:7px 10px; font-size:13px;">
           </div>
           <div class="form-field">
             <label class="form-label" style="font-size:11px; margin-bottom:3px;">Est. Completion</label>
@@ -2181,21 +2152,6 @@ class OwnerPortalApp {
             </select>
           </div>
           <div class="form-field">
-            <label class="form-label" style="font-size:11px; margin-bottom:3px;">IMEI <span style="color:#94a3b8;">(Optional)</span></label>
-            <div style="display:flex; gap:4px;">
-              <input type="text" class="input" placeholder="15-digit IMEI" id="newTrackingIMEI" maxlength="20" style="flex:1; font-family:monospace; padding:7px 10px; font-size:13px;">
-              <button type="button" onclick="app._scanToTrackingField('newTrackingIMEI')" style="background:#4f46e5; color:#fff; border:none; border-radius:6px; padding:7px 8px; font-size:11px; cursor:pointer;">📷</button>
-            </div>
-          </div>
-          <div class="form-field">
-            <label class="form-label" style="font-size:11px; margin-bottom:3px;">Address</label>
-            <input type="text" class="input" placeholder="Customer address" id="newTrackingAddress" style="padding:7px 10px; font-size:13px;">
-          </div>
-        </div>
-
-        <!-- Row 3: Date In, Date Out, Status, Issue -->
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 2fr; gap:10px; margin-bottom:10px;">
-          <div class="form-field">
             <label class="form-label" style="font-size:11px; margin-bottom:3px;">📥 Date In</label>
             <input type="date" class="input" id="newTrackingDateIn" style="background-color:rgba(51,65,85,0.5); color:#f8fafc; padding:7px 10px; font-size:13px;">
           </div>
@@ -2203,6 +2159,50 @@ class OwnerPortalApp {
             <label class="form-label" style="font-size:11px; margin-bottom:3px;">📤 Date Out</label>
             <input type="date" class="input" id="newTrackingDateOut" style="background-color:rgba(51,65,85,0.5); color:#f8fafc; padding:7px 10px; font-size:13px;">
           </div>
+          <div class="form-field">
+            <label class="form-label" style="font-size:11px; margin-bottom:3px;">IMEI <span style="color:#94a3b8;">(Optional)</span></label>
+            <div style="display:flex; gap:4px;">
+              <input type="text" class="input" placeholder="15-digit IMEI" id="newTrackingIMEI" maxlength="20" style="flex:1; font-family:monospace; padding:7px 10px; font-size:13px;">
+              <button type="button" onclick="app._scanToTrackingField('newTrackingIMEI')" style="background:#4f46e5; color:#fff; border:none; border-radius:6px; padding:7px 8px; font-size:11px; cursor:pointer;">📷</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Barcode scan lookup -->
+        <div style="background:rgba(16,185,129,0.1); border:1px solid #10b981; border-radius:8px; padding:8px 12px; margin-bottom:10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span style="font-size:12px; font-weight:700; color:#10b981; white-space:nowrap;">📷 Scan:</span>
+          <input type="text" id="barcodeScanInput" placeholder="Scan or type barcode..."
+            style="flex:1; min-width:160px; padding:6px 10px; border:1px solid #334155; border-radius:6px; background:rgba(30,41,59,0.8); color:#fff; font-size:12px;"
+            oninput="app.handleBarcodeScan(this.value)"
+            onkeydown="if(event.key==='Enter'){app.lookupBarcode(this.value);}">
+          <button type="button" onclick="app.openMobileCameraBarcodeScanner('tracking-form')"
+            style="background:linear-gradient(135deg,#4f46e5,#3b82f6); color:#fff; border:none; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">📷 Camera</button>
+          <button onclick="app.lookupBarcode(document.getElementById('barcodeScanInput').value)"
+            style="background:#10b981; color:#fff; border:none; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">🔍</button>
+        </div>
+
+        <!-- Row 2: Contact, Customer Name, Device, Address -->
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:10px; margin-bottom:10px;">
+          <div class="form-field">
+            <label class="form-label" style="font-size:11px; margin-bottom:3px;">Contact</label>
+            <input type="tel" class="input" placeholder="Contact number" id="newTrackingContact" style="padding:7px 10px; font-size:13px;">
+          </div>
+          <div class="form-field">
+            <label class="form-label" style="font-size:11px; margin-bottom:3px;">Customer Name *</label>
+            <input type="text" class="input" placeholder="Customer name" id="newTrackingCustomer" style="padding:7px 10px; font-size:13px;">
+          </div>
+          <div class="form-field">
+            <label class="form-label" style="font-size:11px; margin-bottom:3px;">Device Model *</label>
+            <input type="text" class="input" placeholder="Device model" id="newTrackingDevice" style="padding:7px 10px; font-size:13px;">
+          </div>
+          <div class="form-field">
+            <label class="form-label" style="font-size:11px; margin-bottom:3px;">Address</label>
+            <input type="text" class="input" placeholder="Customer address" id="newTrackingAddress" style="padding:7px 10px; font-size:13px;">
+          </div>
+        </div>
+
+        <!-- Row 3: Status, Issue -->
+        <div style="display:grid; grid-template-columns:1fr 2fr; gap:10px; margin-bottom:10px;">
           <div class="form-field">
             <label class="form-label" style="font-size:11px; margin-bottom:3px;">Initial Status</label>
             <select class="input" id="newTrackingStatus" style="background-color:rgba(51,65,85,0.5); color:#f8fafc; padding:7px 10px; font-size:13px;">
@@ -4265,13 +4265,13 @@ class OwnerPortalApp {
     (this.displayStock || []).forEach(d => {
       const bc = (d.barcode || '').trim();
       const did = (d.displayId || '').trim();
-      // Match MMW-number: MMW001
+      // New MMW-number: MMW001
       const matchMmw = bc.match(/^MMW(\d+)$/i) || did.match(/^MMW(\d+)$/i);
       if (matchMmw) {
         const num = parseInt(matchMmw[1], 10);
         if (!isNaN(num) && num > maxNum) maxNum = num;
       }
-      // Legacy: plain M-number M001
+      // Legacy plain M-number M001
       const matchBc = bc.match(/^M(\d+)$/i);
       if (matchBc) {
         const num = parseInt(matchBc[1], 10);
@@ -4287,7 +4287,7 @@ class OwnerPortalApp {
         if (matchM) { const n = parseInt(matchM[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
       }
     });
-    return 'M' + String(maxNum + 1 + offset).padStart(3, '0');
+    return 'MMW' + String(maxNum + 1 + offset).padStart(3, '0');
   }
 
   async saveDisplayStock() {
@@ -10453,17 +10453,17 @@ class OwnerPortalApp {
         // Also consider rows already set to Display in this form
         this.purchaseDraftRows.forEach(row => {
           if (row.category === 'Display' && row.barcode) {
-            const m = row.barcode.match(/^M(\d+)$/i);
+            const m = row.barcode.match(/^MMW(\d+)$/i) || row.barcode.match(/^M(\d+)$/i);
             if (m) { const n = parseInt(m[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
           }
         });
 
-        // Assign sequential M-barcodes to ALL rows that aren't already Display
+        // Assign sequential MMW-barcodes to ALL rows that aren't already Display
         this.purchaseDraftRows.forEach(row => {
           if (row.category !== 'Display') {
             maxNum++;
             row.category = 'Display';
-            row.barcode = 'M' + String(maxNum).padStart(3, '0');
+            row.barcode = 'MMW' + String(maxNum).padStart(3, '0');
           }
         });
       }
@@ -10844,8 +10844,8 @@ class OwnerPortalApp {
             }
           });
 
-          this.purchaseDraftRows[idx].barcode = 'M' + String(maxNum + 1).padStart(3, '0');
-          console.log(`✅ Display barcode assigned: ${this.purchaseDraftRows[idx].barcode} (DB max was M${String(data.maxNum).padStart(3, '0')})`);
+          this.purchaseDraftRows[idx].barcode = 'MMW' + String(maxNum + 1).padStart(3, '0');
+          console.log(`✅ Display barcode assigned: ${this.purchaseDraftRows[idx].barcode} (DB max was MMW${String(data.maxNum).padStart(3, '0')})`);
         } else {
           // Fallback: use in-memory scan if endpoint fails
           this.purchaseDraftRows[idx].barcode = this._generateNextDisplayBarcode();

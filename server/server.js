@@ -274,7 +274,7 @@ const distributorProductSchema = new mongoose.Schema({
   productName: { type: String, required: true, trim: true, index: true },
   barcode: { type: String, trim: true, default: "", index: true },
   currentStock: { type: Number, default: 0 },
-  distributorPrice: { type: Number, default: 0 },
+  distributorPrice: { type: mongoose.Schema.Types.Mixed, default: "" },
   ownerPrice: { type: Number, default: 0 },
   customerPrice: { type: Number, default: 0 }
 }, { timestamps: true });
@@ -298,7 +298,7 @@ const distributorPurchaseSchema = new mongoose.Schema({
     barcode: String,
     category: { type: String, default: 'Other' },
     quantity: Number,
-    distributorPrice: Number,
+    distributorPrice: mongoose.Schema.Types.Mixed,
     ownerPrice: Number,
     customerPrice: Number,
     itemTotal: Number
@@ -1411,7 +1411,7 @@ app.get('/api/display-stock', async (req, res) => {
   }
 });
 
-// Returns the next available M-barcode number by scanning ALL display stock records
+// Returns the next available MMW-barcode number by scanning ALL display stock records
 app.get('/api/display-stock/next-barcode', async (req, res) => {
   try {
     const allItems = await DisplayStock.find({}, { barcode: 1, displayId: 1 }).lean();
@@ -1420,19 +1420,22 @@ app.get('/api/display-stock/next-barcode', async (req, res) => {
     allItems.forEach(item => {
       const bc  = (item.barcode   || '').trim();
       const did = (item.displayId || '').trim();
-      // Plain M-number: M121
+      // New MMW-number: MMW001
+      const mMmw = bc.match(/^MMW(\d+)$/i) || did.match(/^MMW(\d+)$/i);
+      if (mMmw) { const n = parseInt(mMmw[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
+      // Legacy plain M-number: M001
       const m1 = bc.match(/^M(\d+)$/i);
       if (m1) { const n = parseInt(m1[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
-      // DS-M-number: DS-M121
+      // Legacy DS-M-number: DS-M121
       const m2 = did.match(/^DS-M(\d+)$/i) || bc.match(/^DS-M(\d+)$/i);
       if (m2) { const n = parseInt(m2[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
     });
 
-    // Items without an M-barcode are displayed as M001, M002... by position in the UI.
+    // Items without a barcode are shown as MMW001, MMW002... by position in the UI.
     // So the effective max is at least the total count of all items.
     if (allItems.length > maxNum) maxNum = allItems.length;
 
-    const next = 'M' + String(maxNum + 1).padStart(3, '0');
+    const next = 'MMW' + String(maxNum + 1).padStart(3, '0');
     res.json({ next, maxNum });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -1440,30 +1443,32 @@ app.get('/api/display-stock/next-barcode', async (req, res) => {
 });
 
 // Backfill missing barcodes for all display stock items (one-time migration)
-// Assigns M001, M002... in creation order (by stockItemId timestamp) to items with no barcode
+// Assigns MMW001, MMW002... in creation order (by stockItemId timestamp) to items with no barcode
 app.post('/api/display-stock/backfill-barcodes', async (req, res) => {
   try {
     // Get all items sorted by creation order (stockItemId contains timestamp STK-<ms>)
     const allItems = await DisplayStock.find().sort({ createdAt: 1 }).lean();
 
-    // Find the current max M-number from items that already have one
+    // Find the current max number from items that already have one
     let maxNum = 0;
     allItems.forEach(item => {
       const bc  = (item.barcode || '').trim();
       const did = (item.displayId || '').trim();
+      const mMmw = bc.match(/^MMW(\d+)$/i) || did.match(/^MMW(\d+)$/i);
+      if (mMmw) { const n = parseInt(mMmw[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
       const m1 = bc.match(/^M(\d+)$/i);
       if (m1) { const n = parseInt(m1[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
       const m2 = did.match(/^DS-M(\d+)$/i) || bc.match(/^DS-M(\d+)$/i);
       if (m2) { const n = parseInt(m2[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
     });
 
-    // Assign sequential barcodes to items missing them, starting after current max
+    // Assign sequential MMW-barcodes to items missing them, starting after current max
     let updated = 0;
     for (const item of allItems) {
       const bc = (item.barcode || '').trim();
       if (!bc) {
         maxNum++;
-        const newBarcode = 'M' + String(maxNum).padStart(3, '0');
+        const newBarcode = 'MMW' + String(maxNum).padStart(3, '0');
         await DisplayStock.updateOne(
           { stockItemId: item.stockItemId },
           { $set: { barcode: newBarcode } }
@@ -1472,7 +1477,7 @@ app.post('/api/display-stock/backfill-barcodes', async (req, res) => {
       }
     }
 
-    res.json({ success: true, updated, message: `Backfilled ${updated} items with M-barcodes` });
+    res.json({ success: true, updated, message: `Backfilled ${updated} items with MMW-barcodes` });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -1489,16 +1494,19 @@ app.post('/api/display-stock', async (req, res) => {
       allItems.forEach(item => {
         const bc = (item.barcode || '').trim();
         const did = (item.displayId || '').trim();
-        // Match plain M-number: M121
+        // Match MMW-number: MMW001
+        const matchMmw = bc.match(/^MMW(\d+)$/i) || did.match(/^MMW(\d+)$/i);
+        if (matchMmw) { const n = parseInt(matchMmw[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
+        // Legacy plain M-number: M121
         const matchBc = bc.match(/^M(\d+)$/i);
         if (matchBc) { const n = parseInt(matchBc[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
-        // Match DS-M-number: DS-M121
+        // Legacy DS-M-number: DS-M121
         const matchDid = did.match(/^DS-M(\d+)$/i) || bc.match(/^DS-M(\d+)$/i);
         if (matchDid) { const n = parseInt(matchDid[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
       });
-      // Items without M-barcode are shown as M001, M002... by position — treat total count as floor
+      // Items without barcode are shown as MMW001, MMW002... by position — treat total count as floor
       if (allItems.length > maxNum) maxNum = allItems.length;
-      barcode = 'M' + String(maxNum + 1).padStart(3, '0');
+      barcode = 'MMW' + String(maxNum + 1).padStart(3, '0');
     }
 
     const item = new DisplayStock({ ...req.body, stockItemId, barcode });
@@ -1836,6 +1844,16 @@ app.delete('/api/distributors/:id', async (req, res) => {
   }
 });
 
+const parseDistributorPriceValue = (val) => {
+  if (val === undefined || val === null) return '';
+  const str = String(val).trim();
+  if (!str) return '';
+  if (/^-?\d+(\.\d+)?$/.test(str) && !/^0\d/.test(str)) {
+    return Number(str);
+  }
+  return str;
+};
+
 // Add purchase transaction for a distributor
 app.post('/api/distributors/:id/purchases', async (req, res) => {
   try {
@@ -1887,10 +1905,10 @@ app.post('/api/distributors/:id/purchases', async (req, res) => {
       const pName = item.productName.trim();
       const pBarcode = (item.barcode || '').trim();
       const qty = parseInt(item.quantity) || 0;
-      const dPrice = parseFloat(item.distributorPrice) || 0;
+      const dPrice = parseDistributorPriceValue(item.distributorPrice);
       const oPrice = parseFloat(item.ownerPrice) || 0;
       const cPrice = parseFloat(item.customerPrice) || 0;
-      const itemTotal = qty * dPrice;
+      const itemTotal = qty * cPrice;
 
       // Find or create DistributorProduct stock record
       let query = { distributorId: distributor.distributorId, productName: pName };
@@ -2068,10 +2086,10 @@ app.put('/api/purchase-bills/:billNumber', async (req, res) => {
       const pName = item.productName.trim();
       const pBarcode = (item.barcode || '').trim();
       const qty = parseInt(item.quantity) || 0;
-      const dPrice = parseFloat(item.distributorPrice) || 0;
+      const dPrice = parseDistributorPriceValue(item.distributorPrice);
       const oPrice = parseFloat(item.ownerPrice) || 0;
       const cPrice = parseFloat(item.customerPrice) || 0;
-      const itemTotal = qty * dPrice;
+      const itemTotal = qty * cPrice;
 
       let query = { distributorId: existingBill.distributorId, productName: pName };
       if (pBarcode) query.barcode = pBarcode;
@@ -2269,6 +2287,17 @@ app.post('/api/pos/checkout', async (req, res) => {
         if (spare) {
           spare.stock = Math.max(0, (spare.stock || 0) - qty);
           await spare.save();
+        }
+      } else if (item.type === 'owner') {
+        const ownerOrConditions = [
+          { distributorProductId: itemId },
+          ...(item.barcode ? [{ barcode: item.barcode }] : []),
+          { productName: item.name }
+        ];
+        const distProd = await DistributorProduct.findOne({ $or: ownerOrConditions });
+        if (distProd) {
+          distProd.currentStock = Math.max(0, (distProd.currentStock || 0) - qty);
+          await distProd.save();
         }
       }
     }
