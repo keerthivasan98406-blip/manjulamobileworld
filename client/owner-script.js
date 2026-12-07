@@ -1831,29 +1831,33 @@ class OwnerPortalApp {
       <div style="min-height: 100vh; background-color: #f13e74fb; padding-top: 96px; padding-bottom: 80px;">
         <div class="container">
           <button class="back-button" data-page="admin" style="margin-bottom: 20px;">&#8592; Dashboard</button>
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
-            <div>
-              <h1 style="font-size: 36px; font-weight: 700; margin-bottom: 8px;">Tracking Management</h1>
-              <p style="color: #94a3b8;">Manage repair tracking records</p>
+          <div style="margin-bottom: 24px;">
+            <!-- Row 1: Title + Income Widgets -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+              <div>
+                <h1 style="font-size: 36px; font-weight: 700; margin-bottom: 8px;">Tracking Management</h1>
+                <p style="color: #94a3b8;">Manage repair tracking records</p>
+              </div>
+              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <!-- Today's Income widget -->
+                <div onclick="app.renderPage('admin-tracking-daily')" style="background: linear-gradient(135deg,#065f46,#047857); border: 2px solid #10b981; border-radius: 10px; padding: 10px 16px; cursor: pointer; min-width: 130px; transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform=''">
+                  <div style="font-size: 10px; color: #6ee7b7; font-weight: 600; margin-bottom: 2px;">📅 Today</div>
+                  <div style="font-size: 20px; font-weight: 800; color: #fff; line-height:1;">₹${todayIncome.toLocaleString('en-IN')}</div>
+                  <div style="font-size: 10px; color: #a7f3d0; margin-top: 2px;">${todayPaymentsCount} payment${todayPaymentsCount !== 1 ? 's' : ''} →</div>
+                </div>
+                <!-- Monthly Income widget -->
+                <div onclick="app.renderPage('admin-tracking-monthly')" style="background: linear-gradient(135deg,#1e3a8a,#1d4ed8); border: 2px solid #3b82f6; border-radius: 10px; padding: 10px 16px; cursor: pointer; min-width: 130px; transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform=''">
+                  <div style="font-size: 10px; color: #93c5fd; font-weight: 600; margin-bottom: 2px;">📆 ${monthLabel}</div>
+                  <div style="font-size: 20px; font-weight: 800; color: #fff; line-height:1;">₹${monthIncome.toLocaleString('en-IN')}</div>
+                  <div style="font-size: 10px; color: #bfdbfe; margin-top: 2px;">${monthRecordsCountTotal} record${monthRecordsCountTotal !== 1 ? 's' : ''} →</div>
+                </div>
+              </div>
             </div>
-            <!-- Income widgets + Add button in one row -->
+            <!-- Row 2: Action Buttons -->
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-              <!-- Today's Income widget -->
-              <div onclick="app.renderPage('admin-tracking-daily')" style="background: linear-gradient(135deg,#065f46,#047857); border: 2px solid #10b981; border-radius: 10px; padding: 10px 16px; cursor: pointer; min-width: 130px; transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform=''">
-                <div style="font-size: 10px; color: #6ee7b7; font-weight: 600; margin-bottom: 2px;">📅 Today</div>
-                <div style="font-size: 20px; font-weight: 800; color: #fff; line-height:1;">₹${todayIncome.toLocaleString('en-IN')}</div>
-                <div style="font-size: 10px; color: #a7f3d0; margin-top: 2px;">${todayPaymentsCount} payment${todayPaymentsCount !== 1 ? 's' : ''} →</div>
-              </div>
-              <!-- Monthly Income widget -->
-              <div onclick="app.renderPage('admin-tracking-monthly')" style="background: linear-gradient(135deg,#1e3a8a,#1d4ed8); border: 2px solid #3b82f6; border-radius: 10px; padding: 10px 16px; cursor: pointer; min-width: 130px; transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform=''">
-                <div style="font-size: 10px; color: #93c5fd; font-weight: 600; margin-bottom: 2px;">📆 ${monthLabel}</div>
-                <div style="font-size: 20px; font-weight: 800; color: #fff; line-height:1;">₹${monthIncome.toLocaleString('en-IN')}</div>
-                <div style="font-size: 10px; color: #bfdbfe; margin-top: 2px;">${monthRecordsCountTotal} record${monthRecordsCountTotal !== 1 ? 's' : ''} →</div>
-              </div>
-              <!-- Add Tracking button -->
-              <button class="btn btn-primary" data-action="toggle-tracking-form" style="padding: 12px 24px; font-size: 16px; white-space: nowrap;">+ Add Tracking</button>
-              <!-- Export buttons -->
+              <button class="btn btn-primary" data-action="toggle-tracking-form" style="padding: 11px 22px; font-size: 15px; font-weight: 700; white-space: nowrap;">+ Add Tracking</button>
               <button onclick="app.exportTrackingPDF()" style="padding: 10px 16px; background:#1e293b; color:#fff; border:none; border-radius:8px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;">📄 PDF</button>
+              <button onclick="app.showTrackingA4ReceiptModal()" style="padding: 10px 16px; background:#0ea5e9; color:#fff; border:none; border-radius:8px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;">🗒️ A4 Receipts PDF</button>
               <button onclick="app.exportTrackingXL()" style="padding: 10px 16px; background:#16a34a; color:#fff; border:none; border-radius:8px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;">📊 XL Sheet</button>
               <!-- Amount Unlock -->
               <div style="display:flex; align-items:center; gap:6px; background:rgba(0,0,0,0.3); border:1px solid #334155; border-radius:8px; padding:6px 10px;">
@@ -3211,6 +3215,7 @@ class OwnerPortalApp {
               <button class="btn btn-primary" onclick="app.toggleSalesForm()" style="padding: 12px 24px;">+ Add Sale</button>
               <button onclick="app.renderPage('admin-sales-monthly')" style="padding: 12px 24px; background:#1d4ed8; color:#fff; border:none; border-radius:8px; font-size:14px; font-weight:700; cursor:pointer;">📅 Monthly Sales</button>
               <button onclick="app.exportSalesPDF()" style="padding: 12px 24px; background:#1e293b; color:#fff; border:none; border-radius:8px; font-size:14px; font-weight:700; cursor:pointer;">📄 PDF</button>
+              <button onclick="app.showSalesA4ReceiptModal()" style="padding: 12px 24px; background:#0ea5e9; color:#fff; border:none; border-radius:8px; font-size:14px; font-weight:700; cursor:pointer;">🗒️ A4 Receipts PDF</button>
               <button onclick="app.exportSalesXL()" style="padding: 12px 24px; background:#16a34a; color:#fff; border:none; border-radius:8px; font-size:14px; font-weight:700; cursor:pointer;">📊 XL Sheet</button>
             </div>
           </div>
@@ -3735,8 +3740,12 @@ class OwnerPortalApp {
                 <input class="input" id="stk_barcode" value="${this._generateNextDisplayBarcode()}" oninput="app._renderDisplayStockFormBarcode(this.value)" placeholder="e.g. MMW001" style="width:100%; border:1px solid #cbd5e1; color:#2563eb; font-weight:700; font-family:monospace; background:#f8fafc;">
               </div>
               <div>
-                <label style="font-size:13px; font-weight:600; color:#374151; display:block; margin-bottom:4px;">Initial Stock *</label>
+                <label style="font-size:13px; font-weight:600; color:#374151; display:block; margin-bottom:4px;">Initial Stock (Qty) *</label>
                 <input class="input" type="number" id="stk_stock" placeholder="Enter quantity" min="0" style="width:100%; border:1px solid #cbd5e1; color:#0f172a; background:#f8fafc;">
+              </div>
+              <div>
+                <label style="font-size:13px; font-weight:600; color:#0284c7; display:block; margin-bottom:4px;">Empty (Multiplier)</label>
+                <input class="input" type="number" id="stk_emptyQty" placeholder="Optional (e.g. 2)" min="0" step="any" style="width:100%; border:1px solid #cbd5e1; color:#0284c7; font-weight:700; background:#f8fafc;">
               </div>
               <div>
                 <label style="font-size:13px; font-weight:600; color:#374151; display:block; margin-bottom:4px;">Owner Price (₹)</label>
@@ -3804,6 +3813,8 @@ class OwnerPortalApp {
                         </div>
                       </th>
                       <th style="padding:12px 14px; border-right:1px solid #e2e8f0; width:80px; text-align:center;">Stock</th>
+                      <th style="padding:12px 14px; border-right:1px solid #e2e8f0; width:75px; text-align:center; color:#0284c7;">Empty</th>
+                      <th style="padding:12px 14px; border-right:1px solid #e2e8f0; width:75px; text-align:center; color:#0e7490;">Tally</th>
                       <th style="padding:12px 14px; border-right:1px solid #e2e8f0; min-width:160px; text-align:center;">Adjust Stock</th>
                       <th style="padding:12px 14px; text-align:center; min-width:120px;">Action</th>
                     </tr>
@@ -3875,6 +3886,13 @@ class OwnerPortalApp {
                             <span style="display:inline-block; background:${stockBg}; color:${stockColor}; font-weight:800; font-size:14px; padding:3px 10px; border-radius:6px; border:1px solid ${stockColor}40;">
                               ${stock}
                             </span>
+                            ${item.inputQty > 0 && item.emptyQty > 0 ? `<div style="font-size:10px; color:#64748b; margin-top:2px;">Qty: ${item.inputQty}</div>` : ''}
+                          </td>
+                          <td style="padding:10px 14px; text-align:center; font-weight:700; color:#0284c7; border-right:1px solid #e2e8f0;">
+                            ${item.emptyQty !== null && item.emptyQty !== undefined && Number(item.emptyQty) > 0 ? item.emptyQty : '<span style="color:#9ca3af;">—</span>'}
+                          </td>
+                          <td style="padding:10px 14px; text-align:center; font-weight:800; color:#0e7490; border-right:1px solid #e2e8f0;">
+                            <span style="display:inline-block; min-width:30px; padding:3px 8px; background:#ecfeff; border:1px solid #a5f3fc; border-radius:6px;">${this._calcTallyDisplay(item.inputQty, item.emptyQty, stock)}</span>
                           </td>
                           <td style="padding:8px 14px; border-right:1px solid #e2e8f0;">
                             <div style="display:flex; gap:6px; align-items:center; justify-content:center;">
@@ -3927,6 +3945,12 @@ class OwnerPortalApp {
                       </td>
                       <td style="padding:12px 16px; text-align:center; font-size:15px; font-weight:900; color:#86efac; border-right:1px solid #334155;">
                         ${filtered.reduce((s, d) => s + (Number(d.stock) || 0), 0)} units
+                      </td>
+                      <td style="padding:12px 16px; text-align:center; font-size:13px; color:#38bdf8; border-right:1px solid #334155;">
+                        ${(() => { const em = filtered.reduce((s, d) => s + (Number(d.emptyQty) || 0), 0); return em > 0 ? em : '—'; })()}
+                      </td>
+                      <td style="padding:12px 16px; text-align:center; font-size:15px; font-weight:900; color:#67e8f9; border-right:1px solid #334155;">
+                        ${filtered.reduce((s, d) => s + this._calcTallyDisplay(d.inputQty, d.emptyQty, d.stock), 0)}
                       </td>
                       <td colspan="2" style="padding:12px 16px; text-align:center; font-size:12px; color:#94a3b8;">
                         ${filtered.length} item${filtered.length !== 1 ? 's' : ''}
@@ -4364,6 +4388,7 @@ class OwnerPortalApp {
     const displayName = document.getElementById('stk_displayName')?.value?.trim();
     const barcode = document.getElementById('stk_barcode')?.value?.trim() || this._generateNextDisplayBarcode();
     const stock = document.getElementById('stk_stock')?.value;
+    const emptyRaw = document.getElementById('stk_emptyQty')?.value;
     const ownerPrice = document.getElementById('stk_ownerPrice')?.value;
 
     // Auto-generate displayId from name + barcode
@@ -4374,15 +4399,21 @@ class OwnerPortalApp {
       return;
     }
 
+    const inputQty = Number(stock) || 0;
+    const emptyQty = (emptyRaw !== undefined && emptyRaw !== null && String(emptyRaw).trim() !== '' && !isNaN(Number(emptyRaw))) ? Number(emptyRaw) : null;
+    const finalStock = (emptyQty !== null && emptyQty > 0) ? Math.round(inputQty * emptyQty) : inputQty;
+
     const data = {
       displayName,
       displayId,
       barcode,
-      stock: Number(stock),
+      stock: finalStock,
+      inputQty,
+      emptyQty,
       ownerPrice: ownerPrice ? Number(ownerPrice) : null,
       customerPrice: null,
       price: ownerPrice ? Number(ownerPrice) : null,
-      history: [{ change: Number(stock), stockAfter: Number(stock), date: new Date().toLocaleDateString('en-IN') }]
+      history: [{ change: finalStock, stockAfter: finalStock, date: new Date().toLocaleDateString('en-IN') }]
     };
 
     try {
@@ -4588,6 +4619,16 @@ class OwnerPortalApp {
                 <input id="edit_customerPrice" class="input" type="number" min="0" value="${item.customerPrice || item.price || ''}"
                   style="width:100%; background:#f8fafc; color:#111; border:1px solid #d1d5db;">
               </div>
+              <div>
+                <label style="font-size:13px; font-weight:600; color:#0284c7; display:block; margin-bottom:4px;">Empty (Multiplier)</label>
+                <input id="edit_emptyQty" class="input" type="number" min="0" step="any" value="${item.emptyQty !== null && item.emptyQty !== undefined ? item.emptyQty : ''}" placeholder="Optional"
+                  style="width:100%; background:#f8fafc; color:#0284c7; font-weight:700; border:1px solid #d1d5db;">
+              </div>
+              <div>
+                <label style="font-size:13px; font-weight:600; color:#0f172a; display:block; margin-bottom:4px;">Stock / Tally</label>
+                <input id="edit_stock" class="input" type="number" min="0" value="${item.stock || 0}"
+                  style="width:100%; background:#f8fafc; color:#111; border:1px solid #d1d5db;">
+              </div>
             </div>
           </div>
 
@@ -4613,6 +4654,8 @@ class OwnerPortalApp {
     const barcode = document.getElementById('edit_barcode')?.value?.trim() || displayId;
     const ownerPrice = document.getElementById('edit_ownerPrice')?.value;
     const customerPrice = document.getElementById('edit_customerPrice')?.value;
+    const emptyRaw = document.getElementById('edit_emptyQty')?.value;
+    const stockRaw = document.getElementById('edit_stock')?.value;
 
     if (!displayName || !displayId) {
       alert('Display Name and Display ID are required.');
@@ -4623,6 +4666,8 @@ class OwnerPortalApp {
       displayName,
       displayId,
       barcode,
+      emptyQty: (emptyRaw !== undefined && emptyRaw !== null && String(emptyRaw).trim() !== '' && !isNaN(Number(emptyRaw))) ? Number(emptyRaw) : null,
+      stock: stockRaw !== '' && stockRaw !== undefined ? Number(stockRaw) : undefined,
       ownerPrice: ownerPrice !== '' && ownerPrice !== null ? Number(ownerPrice) : null,
       customerPrice: customerPrice !== '' && customerPrice !== null ? Number(customerPrice) : null,
       price: customerPrice !== '' && customerPrice !== null ? Number(customerPrice) : (ownerPrice !== '' && ownerPrice !== null ? Number(ownerPrice) : null)
@@ -6544,6 +6589,464 @@ class OwnerPortalApp {
       t.productName || t.deviceModel || '', t.issue, t.status, Number(t.amount) || 0
     ]);
     this._downloadCSV('tracking_records', headers, rows);
+  }
+
+  _toDateInt(dateStr) {
+    const s = String(dateStr || '').trim();
+    if (!s) return NaN;
+    const iso = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+    if (iso) {
+      return Number(iso[1]) * 10000 + Number(iso[2]) * 100 + Number(iso[3]);
+    }
+    const dmy = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/);
+    if (dmy) {
+      return Number(dmy[3]) * 10000 + Number(dmy[2]) * 100 + Number(dmy[1]);
+    }
+    return NaN;
+  }
+
+  _formatDisplayDate(dateStr) {
+    const s = String(dateStr || '').trim();
+    if (!s) return '—';
+    const iso = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+    if (iso) {
+      return `${String(iso[3]).padStart(2, '0')}.${String(iso[2]).padStart(2, '0')}.${iso[1]}`;
+    }
+    const dmy = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/);
+    if (dmy) {
+      return `${String(dmy[1]).padStart(2, '0')}.${String(dmy[2]).padStart(2, '0')}.${dmy[3]}`;
+    }
+    return s;
+  }
+
+  _getRecordsInDateRange(items, getDateStrFn, getIdFn, fromStr, toStr) {
+    const fromInt = this._toDateInt(fromStr);
+    const toInt = this._toDateInt(toStr);
+    if (isNaN(fromInt) || isNaN(toInt)) return [];
+    const lo = Math.min(fromInt, toInt);
+    const hi = Math.max(fromInt, toInt);
+
+    return (items || [])
+      .map(item => ({
+        record: item,
+        dateInt: this._toDateInt(getDateStrFn(item))
+      }))
+      .filter(entry => !isNaN(entry.dateInt) && entry.dateInt >= lo && entry.dateInt <= hi)
+      .sort((a, b) => {
+        if (a.dateInt !== b.dateInt) return a.dateInt - b.dateInt;
+        const idA = String(getIdFn(a.record) || '');
+        const idB = String(getIdFn(b.record) || '');
+        const nA = parseInt(idA, 10);
+        const nB = parseInt(idB, 10);
+        if (!isNaN(nA) && !isNaN(nB)) return nA - nB;
+        return idA.localeCompare(idB);
+      })
+      .map(entry => entry.record);
+  }
+
+  _getTrackingRecordsInDateRange(fromStr, toStr) {
+    return this._getRecordsInDateRange(
+      this.trackingData,
+      t => t.dateIn || t.createdAt,
+      t => t.qrId,
+      fromStr,
+      toStr
+    );
+  }
+
+  _getSalesRecordsInDateRange(fromStr, toStr) {
+    return this._getRecordsInDateRange(
+      this.salesRecords,
+      s => s.purchaseDate || s.createdAt,
+      s => s.saleId,
+      fromStr,
+      toStr
+    );
+  }
+
+  _getA4ReceiptModeConfig(mode) {
+    if (mode === 'sales') {
+      return {
+        mode: 'sales',
+        title: '🧾 Print Sales Receipts (A4 Sheet)',
+        docTitle: 'A4 Sales Receipts PDF',
+        tabTitle: 'Sales Receipts A4',
+        noun: 'sales receipt',
+        nounPlural: 'sales receipts',
+        emptyMsg: 'No sales records found',
+        getRecords: (f, t) => this._getSalesRecordsInDateRange(f, t),
+        buildCard: (rec) => this._buildA4SalesReceiptCardHTML(rec)
+      };
+    }
+    return {
+      mode: 'tracking',
+      title: '🧾 Print Tracking Receipts (A4 Sheet)',
+      docTitle: 'A4 Tracking Receipts PDF',
+      tabTitle: 'Tracking Receipts A4',
+      noun: 'tracking receipt',
+      nounPlural: 'tracking receipts',
+      emptyMsg: 'No tracking records found',
+      getRecords: (f, t) => this._getTrackingRecordsInDateRange(f, t),
+      buildCard: (rec) => this._buildA4ReceiptCardHTML(rec)
+    };
+  }
+
+  _updateA4ReceiptCount(mode = 'tracking') {
+    const fromEl = document.getElementById('a4ReceiptFromDate');
+    const toEl = document.getElementById('a4ReceiptToDate');
+    const countEl = document.getElementById('a4ReceiptMatchCount');
+    if (!fromEl || !toEl || !countEl) return;
+    if (!fromEl.value || !toEl.value) {
+      countEl.textContent = 'Select both start and end dates';
+      countEl.style.color = '#f59e0b';
+      return;
+    }
+    if (this._toDateInt(fromEl.value) > this._toDateInt(toEl.value)) {
+      countEl.textContent = 'Start date must be on or before end date';
+      countEl.style.color = '#ef4444';
+      return;
+    }
+    const cfg = this._getA4ReceiptModeConfig(mode);
+    const matched = cfg.getRecords(fromEl.value, toEl.value);
+    countEl.textContent = `${matched.length} ${matched.length === 1 ? cfg.noun : cfg.nounPlural} matched`;
+    countEl.style.color = matched.length > 0 ? '#10b981' : '#f59e0b';
+  }
+
+  showA4ReceiptModal(mode = 'tracking') {
+    const existing = document.getElementById('a4ReceiptRangeModal');
+    if (existing) existing.remove();
+
+    const cfg = this._getA4ReceiptModeConfig(mode);
+    const safeMode = this._escapeJsAttr(cfg.mode);
+    const now = new Date();
+    const toISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const todayStr = toISO(now);
+    const monthAgo = new Date(now);
+    monthAgo.setMonth(monthAgo.getMonth() - 1);
+    const fromDefault = toISO(monthAgo);
+
+    const modalHTML = `
+      <div id="a4ReceiptRangeModal" onclick="if(event.target===this)this.remove()"
+        style="position:fixed;inset:0;background:rgba(0,0,0,0.68);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;">
+        <div style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:14px;padding:26px;max-width:460px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,0.45);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+            <h2 style="font-size:19px;font-weight:800;margin:0;color:#fff;">${cfg.title}</h2>
+            <button onclick="document.getElementById('a4ReceiptRangeModal').remove()"
+              style="background:transparent;border:none;color:#94a3b8;font-size:20px;cursor:pointer;">✕</button>
+          </div>
+          <p style="font-size:13px;color:#94a3b8;margin-bottom:18px;line-height:1.5;">
+            Select the starting and ending date range. All matching ${cfg.nounPlural} will be arranged in columns &amp; rows on A4 sheet(s) for printing or saving as PDF.
+          </p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;color:#cbd5e1;margin-bottom:6px;">From Date *</label>
+              <input type="date" id="a4ReceiptFromDate" value="${fromDefault}"
+                oninput="app._updateA4ReceiptCount('${safeMode}')" onchange="app._updateA4ReceiptCount('${safeMode}')"
+                style="width:100%;padding:10px;background:#1e293b;border:1px solid #475569;border-radius:8px;color:#fff;font-size:14px;">
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;color:#cbd5e1;margin-bottom:6px;">To Date *</label>
+              <input type="date" id="a4ReceiptToDate" value="${todayStr}"
+                oninput="app._updateA4ReceiptCount('${safeMode}')" onchange="app._updateA4ReceiptCount('${safeMode}')"
+                style="width:100%;padding:10px;background:#1e293b;border:1px solid #475569;border-radius:8px;color:#fff;font-size:14px;">
+            </div>
+          </div>
+          <div style="margin-bottom:14px;">
+            <label style="display:block;font-size:12px;font-weight:700;color:#cbd5e1;margin-bottom:6px;">A4 Sheet Grid (Columns × Rows per page)</label>
+            <select id="a4ReceiptGridLayout"
+              style="width:100%;padding:10px;background:#1e293b;border:1px solid #475569;border-radius:8px;color:#fff;font-size:14px;">
+              <option value="2x4" selected>2 Columns × 4 Rows (8 receipts per A4 sheet)</option>
+              <option value="2x3">2 Columns × 3 Rows (6 receipts per A4 sheet — Larger)</option>
+              <option value="3x4">3 Columns × 4 Rows (12 receipts per A4 sheet — Compact)</option>
+            </select>
+          </div>
+          <div id="a4ReceiptMatchCount"
+            style="background:#1e293b;border:1px solid #334155;border-radius:8px;padding:10px 12px;font-size:13px;font-weight:700;text-align:center;margin-bottom:18px;">
+          </div>
+          <div style="display:flex;gap:10px;">
+            <button onclick="app.printA4Receipts('${safeMode}')"
+              style="flex:1;background:#2563eb;color:#fff;border:none;border-radius:8px;padding:12px;font-size:14px;font-weight:700;cursor:pointer;">
+              🖨️ Open A4 Print / PDF
+            </button>
+            <button onclick="document.getElementById('a4ReceiptRangeModal').remove()"
+              style="background:#334155;color:#e2e8f0;border:none;border-radius:8px;padding:12px 18px;font-size:14px;font-weight:600;cursor:pointer;">
+              Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.insertAdjacentHTML('beforeend', modalHTML);
+    this._updateA4ReceiptCount(cfg.mode);
+  }
+
+  showTrackingA4ReceiptModal() {
+    return this.showA4ReceiptModal('tracking');
+  }
+
+  exportTrackingReceiptsPDF() {
+    return this.showA4ReceiptModal('tracking');
+  }
+
+  showSalesA4ReceiptModal() {
+    return this.showA4ReceiptModal('sales');
+  }
+
+  _buildA4ReceiptCardHTML(t) {
+    const esc = (v) => this.escapeHtml(v ?? '');
+    const fullAmt = Number(t.amount) || 0;
+    const discAmt = Number(t.discount) || 0;
+    const advAmt = Number(t.advanceAmount) || 0;
+    const balAmt = (t.balanceAmount !== undefined && t.balanceAmount !== null && t.balanceAmount !== '')
+      ? Number(t.balanceAmount)
+      : Math.max(0, fullAmt - discAmt - advAmt);
+    const dateInLabel = this._formatDisplayDate(t.dateIn || t.createdAt);
+    const dateOutLabel = t.dateOut ? this._formatDisplayDate(t.dateOut) : '';
+    const deviceLabel = t.productName || t.deviceModel || '—';
+    const estDays = (t.estimatedDays === 0 || t.estimatedDays === '0') ? 'Same Day' : `${t.estimatedDays || 2} days`;
+
+    return `
+      <div class="receipt-cell">
+        <div>
+          <div class="rc-shop">
+            <div class="rc-brand">MANJULA MOBILE WORLD</div>
+            <div class="rc-sub">Ramapuram, TN • Ph: +91 82484 54841</div>
+            <div class="rc-title">** REPAIR RECEIPT **</div>
+            <div class="rc-dates">Date In: ${esc(dateInLabel)}${dateOutLabel ? ` &nbsp;|&nbsp; Out: ${esc(dateOutLabel)}` : ''}</div>
+          </div>
+          <div class="rc-meta">
+            <div><span class="lbl">QR ID:</span> <strong>${esc(t.qrId)}</strong></div>
+            <div><span class="lbl">Pwd:</span> <strong>${esc(t.qrPassword || '—')}</strong></div>
+            <div><span class="lbl">Status:</span> <span class="rc-badge">${esc(t.status || '—')}</span></div>
+            <div><span class="lbl">Est:</span> <strong>${esc(estDays)}</strong></div>
+          </div>
+          <div class="rc-rows">
+            <div><span class="lbl">Customer:</span> <strong>${esc(t.customerName || '—')}</strong></div>
+            <div><span class="lbl">Phone:</span> <strong>${esc(t.contact || '—')}</strong></div>
+            <div><span class="lbl">Device:</span> <strong>${esc(deviceLabel)}</strong></div>
+            ${t.address ? `<div><span class="lbl">Addr:</span> <span>${esc(t.address)}</span></div>` : ''}
+          </div>
+          <div class="rc-issue"><span class="lbl">Issue:</span> ${esc(t.issue || '—')}</div>
+        </div>
+        <div class="rc-amounts">
+          <div class="rc-amt-line">
+            <span>Full: ₹${fullAmt.toLocaleString('en-IN')}</span>
+            ${discAmt > 0 ? `<span>Disc: ₹${discAmt.toLocaleString('en-IN')}</span>` : ''}
+            ${advAmt > 0 ? `<span>Adv: ₹${advAmt.toLocaleString('en-IN')}</span>` : ''}
+          </div>
+          <div class="rc-bal">
+            <span>BALANCE DUE</span>
+            <span>₹${balAmt.toLocaleString('en-IN')}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  _buildA4SalesReceiptCardHTML(sale) {
+    const esc = (v) => this.escapeHtml(v ?? '');
+    const amount = Number(sale.saleAmount) || 0;
+    const discount = Number(sale.discount) || 0;
+    const net = Math.max(0, amount - discount);
+    const dateLabel = this._formatDisplayDate(sale.purchaseDate || sale.createdAt);
+    const imeiVal = sale.imei || sale.imeiNumber || '';
+    const itemSummary = (Array.isArray(sale.productItems) && sale.productItems.length > 0)
+      ? sale.productItems.map(it => `${it.name || it.productName || ''}${it.qty > 1 ? ' x' + it.qty : ''}`).filter(Boolean).join(', ')
+      : (sale.productName || '—');
+
+    return `
+      <div class="receipt-cell">
+        <div>
+          <div class="rc-shop">
+            <div class="rc-brand">MANJULA MOBILE WORLD</div>
+            <div class="rc-sub">Ramapuram, TN • Ph: +91 82484 54841</div>
+            <div class="rc-title">** SALES RECEIPT **</div>
+            <div class="rc-dates">Date: ${esc(dateLabel)}${sale.saleId ? ` &nbsp;|&nbsp; Bill: ${esc(sale.saleId)}` : ''}</div>
+          </div>
+          <div class="rc-meta">
+            <div><span class="lbl">Customer:</span> <strong>${esc(sale.customerName || '—')}</strong></div>
+            <div><span class="lbl">Phone:</span> <strong>${esc(sale.phoneNumber || '—')}</strong></div>
+            ${sale.productModel ? `<div><span class="lbl">Model:</span> <strong>${esc(sale.productModel)}</strong></div>` : ''}
+            ${sale.warrantyPeriod ? `<div><span class="lbl">Warranty:</span> <span class="rc-badge">${esc(sale.warrantyPeriod)}</span></div>` : ''}
+          </div>
+          <div class="rc-rows">
+            <div><span class="lbl">Product:</span> <strong>${esc(itemSummary)}</strong></div>
+            ${imeiVal ? `<div><span class="lbl">IMEI:</span> <span style="font-family:monospace;">${esc(imeiVal)}</span></div>` : ''}
+            ${sale.customerAddress ? `<div><span class="lbl">Addr:</span> <span>${esc(sale.customerAddress)}</span></div>` : ''}
+          </div>
+          ${sale.notes ? `<div class="rc-issue"><span class="lbl">Notes:</span> ${esc(sale.notes)}</div>` : ''}
+        </div>
+        <div class="rc-amounts">
+          <div class="rc-amt-line">
+            <span>Price: ₹${amount.toLocaleString('en-IN')}</span>
+            ${discount > 0 ? `<span>Disc: -₹${discount.toLocaleString('en-IN')}</span>` : ''}
+          </div>
+          <div class="rc-bal">
+            <span>NET PAYABLE</span>
+            <span>₹${net.toLocaleString('en-IN')}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  printA4Receipts(mode = 'tracking', fromOverride = null, toOverride = null, layoutOverride = null) {
+    const cfg = this._getA4ReceiptModeConfig(mode);
+    const fromStr = fromOverride || document.getElementById('a4ReceiptFromDate')?.value;
+    const toStr = toOverride || document.getElementById('a4ReceiptToDate')?.value;
+    const layoutVal = layoutOverride || document.getElementById('a4ReceiptGridLayout')?.value || '2x4';
+
+    if (!fromStr || !toStr) {
+      alert('Please select both From Date and To Date.');
+      return;
+    }
+    if (this._toDateInt(fromStr) > this._toDateInt(toStr)) {
+      alert('From Date cannot be after To Date.');
+      return;
+    }
+
+    const records = cfg.getRecords(fromStr, toStr);
+    if (records.length === 0) {
+      alert(`${cfg.emptyMsg} between ${this._formatDisplayDate(fromStr)} and ${this._formatDisplayDate(toStr)}.`);
+      return;
+    }
+
+    const [colsRaw, rowsRaw] = String(layoutVal).split('x').map(n => parseInt(n, 10));
+    const cols = (!isNaN(colsRaw) && colsRaw >= 1) ? colsRaw : 2;
+    const rowsPerPage = (!isNaN(rowsRaw) && rowsRaw >= 1) ? rowsRaw : 4;
+    const perPage = cols * rowsPerPage;
+
+    const pagesHTML = [];
+    for (let i = 0; i < records.length; i += perPage) {
+      const slice = records.slice(i, i + perPage);
+      const cards = slice.map(rec => cfg.buildCard(rec)).join('');
+      pagesHTML.push(`<div class="a4-page">${cards}</div>`);
+    }
+
+    const modal = document.getElementById('a4ReceiptRangeModal');
+    if (modal) modal.remove();
+
+    const rangeLabel = `${this._formatDisplayDate(fromStr)} to ${this._formatDisplayDate(toStr)}`;
+    const isCompact = cols >= 3;
+    const win = window.open('', '_blank', 'width=1024,height=840');
+    if (!win) {
+      alert('Popup blocked! Please allow popups to view the A4 PDF print layout.');
+      return;
+    }
+
+    win.document.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>${cfg.tabTitle} - ${rangeLabel}</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    @page { size: A4 portrait; margin: 8mm; }
+    body {
+      font-family: Arial, 'Helvetica Neue', sans-serif;
+      background: #e2e8f0;
+      color: #000;
+      padding: 16px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .toolbar {
+      max-width: 210mm;
+      margin: 0 auto 14px auto;
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .toolbar-info { font-size: 13px; line-height: 1.4; }
+    .toolbar button {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 7px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .a4-page {
+      width: 194mm;
+      min-height: 281mm;
+      margin: 0 auto 16px auto;
+      background: #fff;
+      padding: 2mm;
+      display: grid;
+      grid-template-columns: repeat(${cols}, minmax(0, 1fr));
+      grid-template-rows: repeat(${rowsPerPage}, minmax(0, 1fr));
+      gap: 3mm;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.18);
+      page-break-after: always;
+      break-after: page;
+    }
+    .a4-page:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+    .receipt-cell {
+      border: 1.5px dashed #1e293b;
+      border-radius: 4px;
+      padding: ${isCompact ? '4px 6px' : '6px 8px'};
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: #fff;
+      overflow: hidden;
+      page-break-inside: avoid;
+      break-inside: avoid;
+      font-size: ${isCompact ? '9px' : '10.5px'};
+      line-height: 1.3;
+    }
+    .rc-shop { text-align: center; border-bottom: 1.5px solid #000; padding-bottom: 3px; margin-bottom: 4px; }
+    .rc-brand { font-size: ${isCompact ? '10.5px' : '12px'}; font-weight: 900; letter-spacing: 0.3px; }
+    .rc-sub { font-size: ${isCompact ? '7.5px' : '8.5px'}; color: #334155; font-weight: 600; }
+    .rc-title { font-size: ${isCompact ? '8.5px' : '9.5px'}; font-weight: 900; margin-top: 2px; letter-spacing: 0.5px; }
+    .rc-dates { font-size: ${isCompact ? '8px' : '9px'}; font-weight: 700; margin-top: 1px; }
+    .rc-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; border-bottom: 1px dashed #64748b; padding-bottom: 3px; margin-bottom: 4px; }
+    .rc-rows div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 1.5px; }
+    .lbl { color: #475569; font-weight: 700; }
+    .rc-badge { border: 1px solid #000; padding: 0 4px; font-weight: 800; font-size: ${isCompact ? '8px' : '9px'}; }
+    .rc-issue { border: 1px solid #334155; padding: 3px 5px; margin-top: 3px; font-weight: 700; font-size: ${isCompact ? '8.5px' : '9.5px'}; max-height: ${isCompact ? '26px' : '34px'}; overflow: hidden; word-break: break-word; }
+    .rc-amounts { border-top: 1.5px solid #000; padding-top: 3px; margin-top: 4px; }
+    .rc-amt-line { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; font-size: ${isCompact ? '8.5px' : '9.5px'}; font-weight: 700; }
+    .rc-bal { display: flex; justify-content: space-between; font-size: ${isCompact ? '10px' : '11.5px'}; font-weight: 900; border-top: 1px dashed #000; margin-top: 2px; padding-top: 2px; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .toolbar { display: none !important; }
+      .a4-page { width: 100%; height: 281mm; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="toolbar-info">
+      <strong>${cfg.docTitle}</strong><br>
+      Date Range: <strong>${this.escapeHtml(rangeLabel)}</strong> &nbsp;|&nbsp; Total Receipts: <strong>${records.length}</strong> &nbsp;|&nbsp; Grid: <strong>${cols} Cols × ${rowsPerPage} Rows</strong> (${pagesHTML.length} A4 page${pagesHTML.length !== 1 ? 's' : ''})
+    </div>
+    <button onclick="window.print()">🖨️ Print / Save as PDF</button>
+  </div>
+  ${pagesHTML.join('')}
+</body>
+</html>`);
+    win.document.close();
+    setTimeout(() => { try { win.focus(); } catch (e) { } }, 200);
+  }
+
+  printTrackingA4Receipts(fromOverride = null, toOverride = null, layoutOverride = null) {
+    return this.printA4Receipts('tracking', fromOverride, toOverride, layoutOverride);
+  }
+
+  printSalesA4Receipts(fromOverride = null, toOverride = null, layoutOverride = null) {
+    return this.printA4Receipts('sales', fromOverride, toOverride, layoutOverride);
   }
 
   exportSalesPDF() {
@@ -8963,8 +9466,12 @@ class OwnerPortalApp {
                 <input class="input" id="sp_partId" oninput="app._renderSparePartsFormBarcode(this.value)" placeholder="e.g. SPR001" style="width:100%;">
               </div>
               <div>
-                <label style="font-size:13px; font-weight:600; color:#374151; display:block; margin-bottom:4px;">Initial Stock *</label>
+                <label style="font-size:13px; font-weight:600; color:#374151; display:block; margin-bottom:4px;">Initial Stock (Qty) *</label>
                 <input class="input" type="number" id="sp_stock" placeholder="Enter quantity" min="0" style="width:100%;">
+              </div>
+              <div>
+                <label style="font-size:13px; font-weight:600; color:#0284c7; display:block; margin-bottom:4px;">Empty (Multiplier)</label>
+                <input class="input" type="number" id="sp_emptyQty" placeholder="Optional (e.g. 2)" min="0" step="any" style="width:100%; color:#0284c7; font-weight:700;">
               </div>
               <div>
                 <label style="font-size:13px; font-weight:600; color:#d97706; display:block; margin-bottom:4px;">Owner Price (₹)</label>
@@ -9011,6 +9518,8 @@ class OwnerPortalApp {
                       <th style="padding:12px 14px; font-weight:700; border-right:1px solid #334155; min-width:150px; text-align:center;">Barcode</th>
                       <th style="padding:12px 14px; font-weight:700; border-right:1px solid #334155; min-width:100px; text-align:center;">Owner Price (₹)</th>
                       <th style="padding:12px 14px; font-weight:700; border-right:1px solid #334155; min-width:100px; text-align:center;">Stock</th>
+                      <th style="padding:12px 14px; font-weight:700; border-right:1px solid #334155; width:75px; text-align:center; color:#38bdf8;">Empty</th>
+                      <th style="padding:12px 14px; font-weight:700; border-right:1px solid #334155; width:80px; text-align:center; color:#67e8f9;">Tally</th>
                       <th style="padding:12px 14px; font-weight:700; border-right:1px solid #334155; min-width:170px; text-align:center;">
                         <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
                           <span>Total Value (₹) + Password</span>
@@ -9094,6 +9603,13 @@ class OwnerPortalApp {
                             <span style="display:inline-block; background:${stockBg}; color:${stockColor}; font-weight:900; font-size:18px; min-width:48px; padding:4px 10px; border-radius:6px; border:1px solid ${stockColor}40;">
                               ${stock}
                             </span>
+                            ${item.inputQty > 0 && item.emptyQty > 0 ? `<div style="font-size:10px; color:#64748b; margin-top:2px;">Qty: ${item.inputQty}</div>` : ''}
+                          </td>
+                          <td style="padding:10px 14px; text-align:center; font-weight:700; color:#0284c7; border-right:1px solid #e2e8f0;">
+                            ${item.emptyQty !== null && item.emptyQty !== undefined && Number(item.emptyQty) > 0 ? item.emptyQty : '<span style="color:#9ca3af;">—</span>'}
+                          </td>
+                          <td style="padding:10px 14px; text-align:center; font-weight:800; color:#0e7490; border-right:1px solid #e2e8f0;">
+                            <span style="display:inline-block; min-width:34px; padding:4px 8px; background:#ecfeff; border:1px solid #a5f3fc; border-radius:6px;">${this._calcTallyDisplay(item.inputQty, item.emptyQty, stock)}</span>
                           </td>
                           <td style="padding:10px 14px; text-align:center; font-weight:700; color:#1d4ed8; border-right:1px solid #e2e8f0;">
                             ${this.spareTotalValueUnlocked ?
@@ -9141,6 +9657,12 @@ class OwnerPortalApp {
                       <td style="padding:12px 14px; text-align:center; font-size:13px; border-right:1px solid #334155;">—</td>
                       <td style="padding:12px 14px; text-align:center; font-size:15px; font-weight:900; border-right:1px solid #334155;">
                         ${filtered.reduce((sum, d) => sum + (Number(d.stock) || 0), 0)} units
+                      </td>
+                      <td style="padding:12px 14px; text-align:center; font-size:13px; color:#38bdf8; border-right:1px solid #334155;">
+                        ${(() => { const em = filtered.reduce((sum, d) => sum + (Number(d.emptyQty) || 0), 0); return em > 0 ? em : '—'; })()}
+                      </td>
+                      <td style="padding:12px 14px; text-align:center; font-size:15px; font-weight:900; color:#67e8f9; border-right:1px solid #334155;">
+                        ${filtered.reduce((sum, d) => sum + this._calcTallyDisplay(d.inputQty, d.emptyQty, d.stock), 0)}
                       </td>
                       <td style="padding:12px 14px; text-align:center; font-size:15px; font-weight:900; color:#86efac; border-right:1px solid #334155;">
                         ${this.spareTotalValueUnlocked ?
@@ -9209,6 +9731,7 @@ class OwnerPortalApp {
     const partName = document.getElementById('sp_partName')?.value?.trim();
     const partId = document.getElementById('sp_partId')?.value?.trim();
     const stock = document.getElementById('sp_stock')?.value;
+    const emptyRaw = document.getElementById('sp_emptyQty')?.value;
     const ownerPrice = document.getElementById('sp_ownerPrice')?.value;
     const customerPrice = document.getElementById('sp_customerPrice')?.value;
 
@@ -9217,13 +9740,19 @@ class OwnerPortalApp {
       return;
     }
 
+    const inputQty = Number(stock) || 0;
+    const emptyQty = (emptyRaw !== undefined && emptyRaw !== null && String(emptyRaw).trim() !== '' && !isNaN(Number(emptyRaw))) ? Number(emptyRaw) : null;
+    const finalStock = (emptyQty !== null && emptyQty > 0) ? Math.round(inputQty * emptyQty) : inputQty;
+
     const data = {
       partName,
       partId,
-      stock: Number(stock),
+      stock: finalStock,
+      inputQty,
+      emptyQty,
       ownerPrice: ownerPrice ? Number(ownerPrice) : null,
       customerPrice: customerPrice ? Number(customerPrice) : null,
-      history: [{ change: Number(stock), stockAfter: Number(stock), date: new Date().toLocaleDateString('en-IN') }]
+      history: [{ change: finalStock, stockAfter: finalStock, date: new Date().toLocaleDateString('en-IN') }]
     };
 
     try {
@@ -9413,7 +9942,7 @@ class OwnerPortalApp {
                 <canvas id="editSparePartBarcodeCanvas" style="display:none; max-width:100%; height:40px;"></canvas>
               </div>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px;">
               <div>
                 <label style="font-size:13px;font-weight:600;color:#d97706;display:block;margin-bottom:4px;">Owner Price (₹)</label>
                 <input class="input" type="${this.spareTotalValueUnlocked ? 'number' : 'password'}" id="edit_sp_ownerPrice" value="${item.ownerPrice || ''}" placeholder="${this.spareTotalValueUnlocked ? 'Cost price' : '••••'}" ${this.spareTotalValueUnlocked ? '' : 'readonly'} min="0" style="width:100%;background:#f8fafc;color:#111;border:1px solid #d1d5db;">
@@ -9421,6 +9950,10 @@ class OwnerPortalApp {
               <div>
                 <label style="font-size:13px;font-weight:600;color:#16a34a;display:block;margin-bottom:4px;">Customer Price (₹)</label>
                 <input class="input" type="${this.spareTotalValueUnlocked ? 'number' : 'password'}" id="edit_sp_customerPrice" value="${item.customerPrice || ''}" placeholder="${this.spareTotalValueUnlocked ? 'Selling price' : '••••'}" ${this.spareTotalValueUnlocked ? '' : 'readonly'} min="0" style="width:100%;background:#f8fafc;color:#111;border:1px solid #d1d5db;">
+              </div>
+              <div>
+                <label style="font-size:13px;font-weight:600;color:#0284c7;display:block;margin-bottom:4px;">Empty</label>
+                <input class="input" type="number" id="edit_sp_emptyQty" value="${item.emptyQty !== null && item.emptyQty !== undefined ? item.emptyQty : ''}" placeholder="Opt." min="0" step="any" style="width:100%;background:#f8fafc;color:#0284c7;font-weight:700;border:1px solid #d1d5db;">
               </div>
               <div>
                 <label style="font-size:13px;font-weight:600;color:#1d4ed8;display:block;margin-bottom:4px;">Stock Qty</label>
@@ -9453,6 +9986,7 @@ class OwnerPortalApp {
     const partId = document.getElementById('edit_sp_partId')?.value?.trim();
     const ownerPrice = document.getElementById('edit_sp_ownerPrice')?.value;
     const customerPrice = document.getElementById('edit_sp_customerPrice')?.value;
+    const emptyRaw = document.getElementById('edit_sp_emptyQty')?.value;
     const stock = document.getElementById('edit_sp_stock')?.value;
 
     if (!partName || !partId) {
@@ -9469,6 +10003,7 @@ class OwnerPortalApp {
           partId,
           ownerPrice: ownerPrice ? Number(ownerPrice) : null,
           customerPrice: customerPrice ? Number(customerPrice) : null,
+          emptyQty: (emptyRaw !== undefined && emptyRaw !== null && String(emptyRaw).trim() !== '' && !isNaN(Number(emptyRaw))) ? Number(emptyRaw) : null,
           stock: stock !== '' && stock !== undefined ? Number(stock) : undefined
         })
       });
