@@ -2256,10 +2256,15 @@ class OwnerPortalApp {
         <!-- Spare Parts -->
         <div style="margin-bottom:10px; background:rgba(15,23,42,0.6); border:1px solid #334155; border-radius:8px; padding:10px 12px;">
           <label style="font-size:12px; font-weight:700; color:#38bdf8; display:block; margin-bottom:6px;">🔩 Spare Parts Used (Optional)</label>
-          <div style="display:flex; gap:6px; margin-bottom:6px;">
-            <input type="text" id="sparePartScanInput" placeholder="Scan or type spare part barcode or name..."
-              style="flex:1; padding:7px 10px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:7px; font-size:12px; font-family:monospace;"
-              onkeydown="if(event.key==='Enter'){event.preventDefault();app.addSparePartToTracking();}">
+          <div style="position:relative; display:flex; gap:6px; margin-bottom:6px;">
+            <div style="flex:1; position:relative;">
+              <input type="text" id="sparePartScanInput" placeholder="Type display or spare part name / barcode..."
+                style="width:100%; padding:7px 10px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:7px; font-size:12px; font-family:monospace; box-sizing:border-box;"
+                oninput="app._showSparePartsSuggestions(this.value)"
+                onkeydown="if(event.key==='Enter'){event.preventDefault();app.addSparePartToTracking();}"
+                autocomplete="off">
+              <div id="sparePartsSuggestionsDropdown" style="display:none; position:absolute; left:0; right:0; top:100%; z-index:1000; background:#1e293b; border:1px solid #38bdf8; border-radius:0 0 8px 8px; max-height:200px; overflow-y:auto;"></div>
+            </div>
             <button type="button" onclick="app.addSparePartToTracking()"
               style="background:#0ea5e9; color:#fff; border:none; border-radius:7px; padding:7px 12px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">➕ Add</button>
           </div>
@@ -2268,7 +2273,10 @@ class OwnerPortalApp {
         ? `<div style="color:#64748b; font-size:11px; text-align:center; padding:4px 0;">No items added yet.</div>`
         : (this.newTrackingSpares || []).map((sp, i) => `
                 <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; border-radius:6px; padding:6px 10px; margin-bottom:4px;">
-                  <span style="color:#f8fafc; font-weight:700; font-size:12px;">${this.escapeHtml(sp.partName)}</span>
+                  <div>
+                    <span style="color:#f8fafc; font-weight:700; font-size:12px;">${this.escapeHtml(sp.partName)}</span>
+                    <span style="background:${sp.type === 'display' ? '#0e4a2a' : '#1e3a5f'}; color:${sp.type === 'display' ? '#34d399' : '#38bdf8'}; font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px; margin-left:6px;">${sp.type === 'display' ? '🖥️ Display' : '🔩 Spare'}</span>
+                  </div>
                   <button type="button" onclick="app.removeSparePartFromTracking(${i})" style="background:transparent; border:none; color:#ef4444; font-size:14px; cursor:pointer;">🗑️</button>
                 </div>`).join('')
       }
@@ -2302,7 +2310,9 @@ class OwnerPortalApp {
         t.customerName?.toLowerCase().includes(searchTerm) ||
         t.qrId?.toLowerCase().includes(searchTerm) ||
         t.productName?.toLowerCase().includes(searchTerm) ||
-        t.contact?.toLowerCase().includes(searchTerm)
+        t.deviceModel?.toLowerCase().includes(searchTerm) ||
+        t.contact?.toLowerCase().includes(searchTerm) ||
+        t.address?.toLowerCase().includes(searchTerm)
       );
     }
 
@@ -2329,7 +2339,7 @@ class OwnerPortalApp {
             id="trackingSearchInput"
             name="tracking_search"
             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
-            placeholder="🔍 Search by customer name, QR ID, device, or phone..."
+            placeholder="🔍 Search by customer name, QR ID, device, phone or address..."
             style="width: 100%; padding: 12px 16px; background: rgba(30, 41, 59, 0.5); border: 2px solid #334155; border-radius: 8px; color: white; font-size: 14px;"
             value="${this.escapeHtml(this.trackingSearch || '')}"
           >
@@ -2495,11 +2505,10 @@ class OwnerPortalApp {
         </div>
         ` : ''}
         ${tracking.address ? `<div style="color:#94a3b8; font-size:10px; margin-bottom:6px;">📍 ${tracking.address}</div>` : ''}
-        ${(tracking.dateIn || tracking.dateOut) ? `
-        <div style="display:flex; gap:12px; margin-bottom:6px; font-size:10px;">
-          ${tracking.dateIn ? `<span style="color:#10b981;">📥 In: <strong>${tracking.dateIn}</strong></span>` : ''}
-          ${tracking.dateOut ? `<span style="color:#f59e0b;">📤 Out: <strong>${tracking.dateOut}</strong></span>` : ''}
-        </div>` : ''}
+        <div style="display:flex; gap:12px; margin-bottom:6px; font-size:10px; flex-wrap:wrap;">
+          <span style="color:${tracking.dateIn ? '#10b981' : '#475569'};">📥 In: <strong>${tracking.dateIn || '—'}</strong></span>
+          <span style="color:${tracking.dateOut ? '#f59e0b' : '#475569'};">📤 Out: <strong>${tracking.dateOut || '—'}</strong></span>
+        </div>
         
         <!-- Issue Description -->
         <div style="margin-bottom: 10px; padding: 8px; background: rgba(51, 65, 85, 0.3); border-radius: 4px;">
@@ -6922,6 +6931,70 @@ class OwnerPortalApp {
 
   // ── Spare Parts Used in Tracking ──────────────────────────────────────────
 
+  _showSparePartsSuggestions(query) {
+    const dropdown = document.getElementById('sparePartsSuggestionsDropdown');
+    if (!dropdown) return;
+    const q = (query || '').trim().toLowerCase();
+    if (!q) { dropdown.style.display = 'none'; return; }
+
+    // Collect matches from spare parts + display stock
+    const results = [];
+    (this.sparePartsStock || []).forEach(sp => {
+      if (
+        (sp.partName || '').toLowerCase().includes(q) ||
+        (sp.partId   || '').toLowerCase().includes(q)
+      ) {
+        results.push({ name: sp.partName, code: sp.partId, stock: sp.stock, type: 'spare' });
+      }
+    });
+    (this.displayStock || []).forEach(d => {
+      if (
+        (d.displayName || '').toLowerCase().includes(q) ||
+        (d.barcode     || '').toLowerCase().includes(q) ||
+        (d.displayId   || '').toLowerCase().includes(q)
+      ) {
+        results.push({ name: d.displayName, code: d.barcode || d.displayId, stock: d.stock, type: 'display' });
+      }
+    });
+
+    if (results.length === 0) { dropdown.style.display = 'none'; return; }
+
+    dropdown.innerHTML = results.slice(0, 12).map(r => `
+      <div onclick="app._selectSparePartSuggestion('${this.escapeHtml(r.code || r.name)}')"
+        style="padding:8px 12px; cursor:pointer; border-bottom:1px solid #334155; display:flex; align-items:center; justify-content:space-between;"
+        onmouseover="this.style.background='#0f172a'" onmouseout="this.style.background=''">
+        <div>
+          <span style="color:#f8fafc; font-size:13px; font-weight:600;">${this.escapeHtml(r.name)}</span>
+          <span style="background:${r.type==='display'?'#0e4a2a':'#1e3a5f'}; color:${r.type==='display'?'#34d399':'#38bdf8'}; font-size:10px; font-weight:700; padding:1px 5px; border-radius:3px; margin-left:6px;">${r.type==='display'?'🖥️ Display':'🔩 Spare'}</span>
+          <span style="color:#64748b; font-size:11px; margin-left:6px;">${this.escapeHtml(r.code || '')}</span>
+        </div>
+        <span style="color:${r.stock>0?'#34d399':'#f87171'}; font-size:11px; font-weight:700; white-space:nowrap;">Stock: ${r.stock}</span>
+      </div>
+    `).join('');
+    dropdown.style.display = 'block';
+
+    // Close dropdown when clicking outside
+    if (!this._spareDropdownListener) {
+      this._spareDropdownListener = (e) => {
+        if (!e.target.closest('#sparePartsSuggestionsDropdown') && e.target.id !== 'sparePartScanInput') {
+          const dd = document.getElementById('sparePartsSuggestionsDropdown');
+          if (dd) dd.style.display = 'none';
+          document.removeEventListener('mousedown', this._spareDropdownListener);
+          this._spareDropdownListener = null;
+        }
+      };
+      document.addEventListener('mousedown', this._spareDropdownListener);
+    }
+  }
+
+  _selectSparePartSuggestion(code) {
+    const input = document.getElementById('sparePartScanInput');
+    if (input) { input.value = code; input.focus(); }
+    const dd = document.getElementById('sparePartsSuggestionsDropdown');
+    if (dd) dd.style.display = 'none';
+    this.addSparePartToTracking();
+  }
+
   addSparePartToTracking() {
     const input = document.getElementById('sparePartScanInput');
     const query = (input?.value || '').trim().toLowerCase();
@@ -6980,6 +7053,8 @@ class OwnerPortalApp {
       type: matchType   // 'spare' or 'display'
     });
     input.value = '';
+    const dd = document.getElementById('sparePartsSuggestionsDropdown');
+    if (dd) dd.style.display = 'none';
     this._renderSparePartsUsedList();
     input.focus();
   }
@@ -7475,11 +7550,17 @@ class OwnerPortalApp {
         year: 'numeric'
       });
     }
-    // Set delivered date
+    // Set delivered date and auto-fill dateOut
     if (newStatus === 'Delivered' && !tracking.deliveredAt) {
       tracking.deliveredAt = new Date().toLocaleDateString('en-IN', {
         day: '2-digit', month: '2-digit', year: 'numeric'
       });
+      // Auto-fill dateOut with today if not already set
+      if (!tracking.dateOut) {
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        tracking.dateOut = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+      }
     }
     // Set return date
     if (newStatus === 'Return' && !tracking.returnedAt) {
@@ -7494,7 +7575,7 @@ class OwnerPortalApp {
     alert(`✅ Status updated to: ${newStatus}${newStatus === 'Completed' ? '\n✅ Completed date recorded!' : ''}`);
 
     // 3. Sync to database in background (don't wait for it)
-    this.syncTrackingStatusToDatabase(qrId, newStatus, tracking.lastUpdated, tracking.completedAt).catch(error => {
+    this.syncTrackingStatusToDatabase(qrId, newStatus, tracking.lastUpdated, tracking.completedAt, tracking.deliveredAt, tracking.dateOut).catch(error => {
       console.error('❌ Background tracking status sync failed:', error);
     });
 
@@ -7502,17 +7583,16 @@ class OwnerPortalApp {
   }
 
   // Background sync method for tracking status updates
-  async syncTrackingStatusToDatabase(qrId, newStatus, lastUpdated, completedAt) {
+  async syncTrackingStatusToDatabase(qrId, newStatus, lastUpdated, completedAt, deliveredAt, dateOut) {
     try {
       const updateData = {
         status: newStatus,
         lastUpdated: lastUpdated
       };
 
-      // Include completedAt if it exists
-      if (completedAt) {
-        updateData.completedAt = completedAt;
-      }
+      if (completedAt) updateData.completedAt = completedAt;
+      if (deliveredAt) updateData.deliveredAt = deliveredAt;
+      if (dateOut)     updateData.dateOut = dateOut;
 
       const response = await fetch(`${this.API_URL}/tracking/${qrId}`, {
         method: 'PUT',
