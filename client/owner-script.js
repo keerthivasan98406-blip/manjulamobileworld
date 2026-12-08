@@ -3867,6 +3867,7 @@ class OwnerPortalApp {
               <button onclick="app.renderPage('admin-pos')" style="padding: 12px 20px; background:#059669; color:#fff; border:none; border-radius:8px; font-size:14px; font-weight:700; cursor:pointer;">🛒 POS Billing</button>
               <button onclick="app.exportDisplayStockPDF()" style="padding: 12px 24px; background:#0f172a; color:#fff; border:none; border-radius:8px; font-size:14px; font-weight:700; cursor:pointer;">📄 PDF</button>
               <button onclick="app.exportDisplayStockXL()" style="padding: 12px 24px; background:#16a34a; color:#fff; border:none; border-radius:8px; font-size:14px; font-weight:700; cursor:pointer;">📊 XL Sheet</button>
+              <button onclick="app.renumberDisplayBarcodes()" title="Re-assign MMW001, MMW002... to all items in creation order" style="padding: 12px 20px; background:#b45309; color:#fff; border:none; border-radius:8px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;">🔢 Fix MMW #</button>
             </div>
           </div>
 
@@ -4150,6 +4151,44 @@ class OwnerPortalApp {
             }
           });
       }
+    }
+  }
+
+  async renumberDisplayBarcodes() {
+    if (!confirm('Re-number all Display Stock barcodes as MMW001, MMW002, MMW003... in creation order?\n\nThis will update all existing barcodes in the database. This action cannot be undone.')) return;
+
+    try {
+      // Sort all display items by creation time (STK-<timestamp>)
+      const sorted = [...(this.displayStock || [])].sort((a, b) => {
+        const tsA = parseInt((a.stockItemId || '').replace('STK-', '')) || 0;
+        const tsB = parseInt((b.stockItemId || '').replace('STK-', '')) || 0;
+        return tsA - tsB;
+      });
+
+      let updated = 0;
+      for (let i = 0; i < sorted.length; i++) {
+        const item = sorted[i];
+        const newBarcode = 'MMW' + String(i + 1).padStart(3, '0');
+        const newDisplayId = 'DS-' + newBarcode;
+
+        const res = await fetch(`${this.API_URL}/display-stock/${item.stockItemId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ barcode: newBarcode, displayId: newDisplayId })
+        });
+
+        if (res.ok) {
+          const saved = await res.json();
+          const idx = this.displayStock.findIndex(d => d.stockItemId === item.stockItemId);
+          if (idx !== -1) this.displayStock[idx] = saved;
+          updated++;
+        }
+      }
+
+      alert(`✅ Done! Re-numbered ${updated} items as MMW001 → MMW${String(updated).padStart(3, '0')}`);
+      this.renderPage('admin-display-stock');
+    } catch (e) {
+      alert('❌ Error: ' + e.message);
     }
   }
 
