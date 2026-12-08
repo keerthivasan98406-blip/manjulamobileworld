@@ -3980,8 +3980,6 @@ class OwnerPortalApp {
                         </div>
                       </th>
                       <th style="padding:12px 14px; border-right:1px solid #e2e8f0; width:80px; text-align:center;">Stock</th>
-                      <th style="padding:12px 14px; border-right:1px solid #e2e8f0; width:75px; text-align:center; color:#0284c7;">Empty</th>
-                      <th style="padding:12px 14px; border-right:1px solid #e2e8f0; width:75px; text-align:center; color:#0e7490;">Tally</th>
                       <th style="padding:12px 14px; border-right:1px solid #e2e8f0; min-width:160px; text-align:center;">Adjust Stock</th>
                       <th style="padding:12px 14px; text-align:center; min-width:120px;">Action</th>
                     </tr>
@@ -4053,13 +4051,6 @@ class OwnerPortalApp {
                             <span style="display:inline-block; background:${stockBg}; color:${stockColor}; font-weight:800; font-size:14px; padding:3px 10px; border-radius:6px; border:1px solid ${stockColor}40;">
                               ${stock}
                             </span>
-                            ${item.inputQty > 0 && item.emptyQty > 0 ? `<div style="font-size:10px; color:#64748b; margin-top:2px;">Qty: ${item.inputQty}</div>` : ''}
-                          </td>
-                          <td style="padding:10px 14px; text-align:center; font-weight:700; color:#0284c7; border-right:1px solid #e2e8f0;">
-                            ${item.emptyQty !== null && item.emptyQty !== undefined && Number(item.emptyQty) > 0 ? item.emptyQty : '<span style="color:#9ca3af;">—</span>'}
-                          </td>
-                          <td style="padding:10px 14px; text-align:center; font-weight:800; color:#0e7490; border-right:1px solid #e2e8f0;">
-                            <span style="display:inline-block; min-width:30px; padding:3px 8px; background:#ecfeff; border:1px solid #a5f3fc; border-radius:6px;">${this._calcTallyDisplay(item.inputQty, item.emptyQty, stock)}</span>
                           </td>
                           <td style="padding:8px 14px; border-right:1px solid #e2e8f0;">
                             <div style="display:flex; gap:6px; align-items:center; justify-content:center;">
@@ -4112,12 +4103,6 @@ class OwnerPortalApp {
                       </td>
                       <td style="padding:12px 16px; text-align:center; font-size:15px; font-weight:900; color:#86efac; border-right:1px solid #334155;">
                         ${filtered.reduce((s, d) => s + (Number(d.stock) || 0), 0)} units
-                      </td>
-                      <td style="padding:12px 16px; text-align:center; font-size:13px; color:#38bdf8; border-right:1px solid #334155;">
-                        ${(() => { const em = filtered.reduce((s, d) => s + (Number(d.emptyQty) || 0), 0); return em > 0 ? em : '—'; })()}
-                      </td>
-                      <td style="padding:12px 16px; text-align:center; font-size:15px; font-weight:900; color:#67e8f9; border-right:1px solid #334155;">
-                        ${filtered.reduce((s, d) => s + this._calcTallyDisplay(d.inputQty, d.emptyQty, d.stock), 0)}
                       </td>
                       <td colspan="2" style="padding:12px 16px; text-align:center; font-size:12px; color:#94a3b8;">
                         ${filtered.length} item${filtered.length !== 1 ? 's' : ''}
@@ -11852,23 +11837,26 @@ deletePurchaseRow(idx) {
       const displayItems = validItems.filter(item => item.category === 'Display');
       if (displayItems.length > 0) {
         console.log(`📱 Auto-adding ${displayItems.length} Display item(s) to Display Stock...`);
-        // Reload latest display stock to get accurate max barcode
+        // Reload latest display stock once before the loop
         await this.loadDisplayStockFromStorage().catch(() => { });
 
         for (const item of displayItems) {
           try {
-            // Always compute the next barcode from the CURRENT Display Stock max at save time
-            // This ensures the barcode is always the last number in the list
-            let maxNum = 0;
-            (this.displayStock || []).forEach(d => {
-              const bc = (d.barcode || '').trim();
-              const did = (d.displayId || '').trim();
-              const mBc = bc.match(/^M(\d+)$/i);
-              if (mBc) { const n = parseInt(mBc[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
-              const mDid = did.match(/^DS-M(\d+)$/i) || bc.match(/^DS-M(\d+)$/i);
-              if (mDid) { const n = parseInt(mDid[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
-            });
-            const barcode = 'M' + String(maxNum + 1).padStart(3, '0');
+            // Use the barcode already assigned in the purchase form (MMW001, MMW002, etc.)
+            // Fall back to computing from current stock only if the form didn't have one
+            let barcode = (item.barcode || '').trim();
+            if (!barcode || !/^MMW\d+$/i.test(barcode)) {
+              // Compute next MMW barcode from current displayStock
+              let maxNum = 0;
+              (this.displayStock || []).forEach(d => {
+                const bc = (d.barcode || '').trim();
+                const mMmw = bc.match(/^MMW(\d+)$/i);
+                if (mMmw) { const n = parseInt(mMmw[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
+                const mLeg = bc.match(/^M(\d+)$/i);
+                if (mLeg) { const n = parseInt(mLeg[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
+              });
+              barcode = 'MMW' + String(maxNum + 1).padStart(3, '0');
+            }
             const displayId = 'DS-' + barcode;
 
             const stockData = {
@@ -11894,9 +11882,6 @@ deletePurchaseRow(idx) {
               const saved = await dsRes.json();
               if (!this.displayStock) this.displayStock = [];
               this.displayStock.push(saved);
-              this.displayStock.sort((a, b) =>
-                (a.displayName || '').toLowerCase().localeCompare((b.displayName || '').toLowerCase())
-              );
               console.log(`✅ Added to Display Stock: ${item.productName} (${barcode})`);
             } else {
               console.warn(`⚠️ Failed to add ${item.productName} to Display Stock`);
@@ -11904,6 +11889,14 @@ deletePurchaseRow(idx) {
           } catch (err) {
             console.error(`❌ Error adding ${item.productName} to Display Stock:`, err);
           }
+        }
+
+        // Sort numerically by MMW barcode after all items added
+        if (this.displayStock) {
+          this.displayStock.sort((a, b) => {
+            const getNum = bc => { const m = (bc || '').match(/^MMW(\d+)$/i); return m ? parseInt(m[1], 10) : 9999; };
+            return getNum(a.barcode) - getNum(b.barcode);
+          });
         }
       }
 
