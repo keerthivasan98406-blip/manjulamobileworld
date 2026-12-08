@@ -3820,39 +3820,32 @@ class OwnerPortalApp {
     const search = (this.stockSearch || '').toLowerCase().trim();
     const displayList = Array.isArray(this.displayStock) ? this.displayStock : [];
 
-    // Build a stable barcode map: items sorted by creation time (stockItemId has timestamp STK-<ms>)
-    // Always assign M001, M002... in creation order — this is the canonical barcode for display.
-    // We ignore the stored barcode value entirely so wrong barcodes (saved as M003 instead of M122)
-    // are corrected visually without needing DB changes.
-    const sortedByCreation = [...displayList].sort((a, b) => {
-      const tsA = parseInt((a.stockItemId || '').replace('STK-', '')) || 0;
-      const tsB = parseInt((b.stockItemId || '').replace('STK-', '')) || 0;
-      return tsA - tsB; // oldest first → MMW001, newest last → MMW999
-    });
+    // Sort by MMW barcode number (ascending) so MMW001 → MMW002 → MMW003...
+    // Fall back to creation timestamp for items without an MMW barcode
+    const getOrder = item => {
+      const bc = (item.barcode || '').trim();
+      const m = bc.match(/^MMW(\d+)$/i) || bc.match(/^M(\d+)$/i);
+      if (m) return parseInt(m[1], 10);
+      // Fall back to creation timestamp from stockItemId
+      return parseInt((item.stockItemId || '').replace('STK-', '')) || 999999;
+    };
+
+    const sortedList = [...displayList].sort((a, b) => getOrder(a) - getOrder(b));
+
+    // Build barcode map: use the ACTUAL stored barcode — no override
     const barcodeMap = new Map();
-    sortedByCreation.forEach((item, i) => {
+    sortedList.forEach(item => {
       const id = item.stockItemId || item._id;
-      barcodeMap.set(id, 'MMW' + String(i + 1).padStart(3, '0'));
+      barcodeMap.set(id, (item.barcode || item.displayId || '').trim());
     });
 
-    const filtered = displayList.filter(d =>
-      (d && d.displayName && d.displayName.toLowerCase().includes(search)) ||
-      (d && d.displayId && d.displayId.toLowerCase().includes(search)) ||
-      (d && d.barcode && d.barcode.toLowerCase().includes(search))
-    );
-
-    if (search) {
-      filtered.sort((a, b) => {
-        const bcA = (a.barcode || '').toLowerCase().trim();
-        const bcB = (b.barcode || '').toLowerCase().trim();
-        const idA = (a.displayId || '').toLowerCase().trim();
-        const idB = (b.displayId || '').toLowerCase().trim();
-
-        const rankA = (bcA === search || idA === search) ? 0 : (bcA.startsWith(search) || idA.startsWith(search)) ? 1 : 2;
-        const rankB = (bcB === search || idB === search) ? 0 : (bcB.startsWith(search) || idB.startsWith(search)) ? 1 : 2;
-        return rankA - rankB;
-      });
-    }
+    const filtered = search
+      ? displayList.filter(d =>
+          (d && d.displayName && d.displayName.toLowerCase().includes(search)) ||
+          (d && d.displayId && d.displayId.toLowerCase().includes(search)) ||
+          (d && d.barcode && d.barcode.toLowerCase().includes(search))
+        )
+      : [...sortedList]; // when no search, use sorted order
 
     const lowStock = filtered.filter(d => d && (Number(d.stock) || 0) === 1);
 
