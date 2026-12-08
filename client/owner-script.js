@@ -3979,7 +3979,9 @@ class OwnerPortalApp {
                             style="width:110px; padding:3px 6px; border:1px solid #cbd5e1; border-radius:4px; font-size:11px; text-align:center; color:#000; outline:none; font-weight:normal; -webkit-text-security:disc;">
                         </div>
                       </th>
-                      <th style="padding:12px 14px; border-right:1px solid #e2e8f0; width:80px; text-align:center;">Stock</th>
+                      <th style="padding:12px 14px; border-right:1px solid #e2e8f0; width:80px; text-align:center;">Qty</th>
+                      <th style="padding:12px 14px; border-right:1px solid #e2e8f0; width:75px; text-align:center; color:#0284c7;">Empty</th>
+                      <th style="padding:12px 14px; border-right:1px solid #e2e8f0; width:75px; text-align:center; color:#0e7490;">Tally</th>
                       <th style="padding:12px 14px; border-right:1px solid #e2e8f0; min-width:160px; text-align:center;">Adjust Stock</th>
                       <th style="padding:12px 14px; text-align:center; min-width:120px;">Action</th>
                     </tr>
@@ -4052,6 +4054,12 @@ class OwnerPortalApp {
                               ${stock}
                             </span>
                           </td>
+                          <td style="padding:10px 14px; text-align:center; font-weight:700; color:#0284c7; border-right:1px solid #e2e8f0;">
+                            ${item.emptyQty !== null && item.emptyQty !== undefined && Number(item.emptyQty) > 0 ? item.emptyQty : '<span style="color:#9ca3af;">—</span>'}
+                          </td>
+                          <td style="padding:10px 14px; text-align:center; font-weight:800; color:#0e7490; border-right:1px solid #e2e8f0;">
+                            <span style="display:inline-block; min-width:30px; padding:3px 8px; background:#ecfeff; border:1px solid #a5f3fc; border-radius:6px;">${this._calcTallyDisplay(item.inputQty, item.emptyQty, stock)}</span>
+                          </td>
                           <td style="padding:8px 14px; border-right:1px solid #e2e8f0;">
                             <div style="display:flex; gap:6px; align-items:center; justify-content:center;">
                               <input type="number" id="qty_${item.stockItemId}" min="1" value="1"
@@ -4103,6 +4111,12 @@ class OwnerPortalApp {
                       </td>
                       <td style="padding:12px 16px; text-align:center; font-size:15px; font-weight:900; color:#86efac; border-right:1px solid #334155;">
                         ${filtered.reduce((s, d) => s + (Number(d.stock) || 0), 0)} units
+                      </td>
+                      <td style="padding:12px 16px; text-align:center; font-size:13px; color:#38bdf8; border-right:1px solid #334155;">
+                        ${(() => { const em = filtered.reduce((s, d) => s + (Number(d.emptyQty) || 0), 0); return em > 0 ? em : '—'; })()}
+                      </td>
+                      <td style="padding:12px 16px; text-align:center; font-size:15px; font-weight:900; color:#67e8f9; border-right:1px solid #334155;">
+                        ${filtered.reduce((s, d) => s + this._calcTallyDisplay(d.inputQty, d.emptyQty, d.stock), 0)}
                       </td>
                       <td colspan="2" style="padding:12px 16px; text-align:center; font-size:12px; color:#94a3b8;">
                         ${filtered.length} item${filtered.length !== 1 ? 's' : ''}
