@@ -2403,7 +2403,7 @@ class OwnerPortalApp {
             style="background:#10b981; color:#fff; border:none; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">🔍</button>
         </div>
 
-        <!-- Row 2: Contact, Customer Name, Device, Address, Issue Description -->
+        <!-- Row 2: Contact, Customer Name, Address, Device Model, Issue Description -->
         <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr 2fr; gap:10px; margin-bottom:10px;">
           <div class="form-field">
             <label class="form-label" style="font-size:11px; margin-bottom:3px;">Contact</label>
@@ -2414,12 +2414,12 @@ class OwnerPortalApp {
             <input type="text" class="input" placeholder="Customer name" id="newTrackingCustomer" style="padding:7px 10px; font-size:13px;">
           </div>
           <div class="form-field">
-            <label class="form-label" style="font-size:11px; margin-bottom:3px;">Device Model *</label>
-            <input type="text" class="input" placeholder="Device model" id="newTrackingDevice" style="padding:7px 10px; font-size:13px;">
-          </div>
-          <div class="form-field">
             <label class="form-label" style="font-size:11px; margin-bottom:3px;">Address</label>
             <input type="text" class="input" placeholder="Customer address" id="newTrackingAddress" style="padding:7px 10px; font-size:13px;">
+          </div>
+          <div class="form-field">
+            <label class="form-label" style="font-size:11px; margin-bottom:3px;">Device Model *</label>
+            <input type="text" class="input" placeholder="Device model" id="newTrackingDevice" style="padding:7px 10px; font-size:13px;">
           </div>
           <div class="form-field">
             <label class="form-label" style="font-size:11px; margin-bottom:3px;">Issue Description *</label>
@@ -2585,7 +2585,7 @@ class OwnerPortalApp {
           <button 
             class="filter-btn ${filterStatus === 'Received' ? 'active' : ''}"
             data-filter="Received"
-            style="padding: 10px 20px; border-radius: 8px; border: 2px solid ${filterStatus === 'Received' ? '#3b82f6' : '#334155'}; background: ${filterStatus === 'Received' ? '#3b82f6' : 'rgba(30, 41, 59, 0.5)'}; color: #ffffff; cursor: pointer; font-weight: 700; transition: all 0.3s;"
+            style="padding: 10px 20px; border-radius: 8px; border: 2px solid ${filterStatus === 'Received' ? '#f59e0b' : '#334155'}; background: ${filterStatus === 'Received' ? '#f59e0b' : 'rgba(30, 41, 59, 0.5)'}; color: #ffffff; cursor: pointer; font-weight: 700; transition: all 0.3s;"
           >
             📥 Received (${this.trackingData.filter(t => t.status === 'Received').length})
           </button>
@@ -2645,7 +2645,7 @@ class OwnerPortalApp {
 
   renderTrackingCard(tracking) {
     const statusColors = {
-      'Received': '#2563eb',
+      'Received': '#f59e0b',
       'Diagnostics': '#7c3aed',
       'Return': '#dc2626',
       'In Progress': '#d97706',
@@ -3394,8 +3394,20 @@ class OwnerPortalApp {
             </div>
             <div style="padding:0 16px;">
 
-            <!-- Row 1: Customer Name, Phone, Address, Date -->
-            <div style="display:grid; grid-template-columns:1fr 1fr 1.5fr 1fr; gap:10px; margin-bottom:10px;">
+            <!-- Row 1: Purchase Date & IMEI at top -->
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+              <div>
+                <label style="font-size:11px; font-weight:600; color:#374151; display:block; margin-bottom:3px;">Purchase Date *</label>
+                <input class="input" type="date" id="sale_purchaseDate" value="${new Date().toISOString().split('T')[0]}" style="width:100%; padding:7px 10px; font-size:13px;">
+              </div>
+              <div>
+                <label style="font-size:11px; font-weight:600; color:#374151; display:block; margin-bottom:3px;">IMEI <span style="font-weight:400; color:#9ca3af;">(Optional)</span></label>
+                <input class="input" id="sale_imei" placeholder="15-digit IMEI" maxlength="20" style="width:100%; font-family:monospace; padding:7px 10px; font-size:13px;">
+              </div>
+            </div>
+
+            <!-- Row 2: Customer Name, Phone, Address -->
+            <div style="display:grid; grid-template-columns:1fr 1fr 1.5fr; gap:10px; margin-bottom:10px;">
               <div>
                 <label style="font-size:11px; font-weight:600; color:#374151; display:block; margin-bottom:3px;">Customer Name *</label>
                 <input class="input" id="sale_customerName" placeholder="Customer name" style="width:100%; padding:7px 10px; font-size:13px;">
@@ -3408,14 +3420,10 @@ class OwnerPortalApp {
                 <label style="font-size:11px; font-weight:600; color:#374151; display:block; margin-bottom:3px;">Address</label>
                 <input class="input" id="sale_customerAddress" placeholder="Customer address" style="width:100%; padding:7px 10px; font-size:13px;">
               </div>
-              <div>
-                <label style="font-size:11px; font-weight:600; color:#374151; display:block; margin-bottom:3px;">Purchase Date *</label>
-                <input class="input" type="date" id="sale_purchaseDate" value="${new Date().toISOString().split('T')[0]}" style="width:100%; padding:7px 10px; font-size:13px;">
-              </div>
             </div>
 
-            <!-- Row 2: Warranty, IMEI, Notes -->
-            <div style="display:grid; grid-template-columns:1fr 1fr 2fr; gap:10px; margin-bottom:10px;">
+            <!-- Row 3: Warranty & Notes -->
+            <div style="display:grid; grid-template-columns:1fr 2fr; gap:10px; margin-bottom:10px;">
               <div>
                 <label style="font-size:11px; font-weight:600; color:#374151; display:block; margin-bottom:3px;">Warranty Period</label>
                 <select class="input" id="sale_warrantyPeriod" style="width:100%; padding:7px 10px; font-size:13px;">
@@ -3426,10 +3434,6 @@ class OwnerPortalApp {
                   <option value="1 Year">1 Year</option>
                   <option value="2 Years">2 Years</option>
                 </select>
-              </div>
-              <div>
-                <label style="font-size:11px; font-weight:600; color:#374151; display:block; margin-bottom:3px;">IMEI <span style="font-weight:400; color:#9ca3af;">(Optional)</span></label>
-                <input class="input" id="sale_imei" placeholder="15-digit IMEI" maxlength="20" style="width:100%; font-family:monospace; padding:7px 10px; font-size:13px;">
               </div>
               <div>
                 <label style="font-size:11px; font-weight:600; color:#374151; display:block; margin-bottom:3px;">Notes</label>
@@ -3867,7 +3871,6 @@ class OwnerPortalApp {
               <button onclick="app.renderPage('admin-pos')" style="padding: 12px 20px; background:#059669; color:#fff; border:none; border-radius:8px; font-size:14px; font-weight:700; cursor:pointer;">🛒 POS Billing</button>
               <button onclick="app.exportDisplayStockPDF()" style="padding: 12px 24px; background:#0f172a; color:#fff; border:none; border-radius:8px; font-size:14px; font-weight:700; cursor:pointer;">📄 PDF</button>
               <button onclick="app.exportDisplayStockXL()" style="padding: 12px 24px; background:#16a34a; color:#fff; border:none; border-radius:8px; font-size:14px; font-weight:700; cursor:pointer;">📊 XL Sheet</button>
-              <button onclick="app.renumberDisplayBarcodes()" title="Re-assign MMW001, MMW002... to all items in creation order" style="padding: 12px 20px; background:#b45309; color:#fff; border:none; border-radius:8px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;">🔢 Fix MMW #</button>
             </div>
           </div>
 
@@ -3909,8 +3912,8 @@ class OwnerPortalApp {
                 <input class="input" type="number" id="stk_emptyQty" placeholder="Optional (e.g. 2)" min="0" step="any" style="width:100%; border:1px solid #cbd5e1; color:#0284c7; font-weight:700; background:#f8fafc;">
               </div>
               <div>
-                <label style="font-size:13px; font-weight:600; color:#374151; display:block; margin-bottom:4px;">Owner Price (₹)</label>
-                <input class="input" type="number" id="stk_ownerPrice" placeholder="Cost price" min="0" style="width:100%; border:1px solid #cbd5e1; color:#0f172a; background:#f8fafc;">
+                <label style="font-size:13px; font-weight:600; color:#374151; display:block; margin-bottom:4px;">Distributor Price</label>
+                <input class="input" type="text" id="stk_distributorPrice" placeholder="Amount or code (e.g. 500 / R500)" style="width:100%; border:1px solid #cbd5e1; color:#0f172a; background:#f8fafc;">
               </div>
             </div>
             <div style="display:flex; gap:12px; margin-top:20px;">
@@ -3961,7 +3964,7 @@ class OwnerPortalApp {
                       <th style="padding:12px 14px; border-right:1px solid #e2e8f0; width:36px; text-align:center;">#</th>
                       <th style="padding:12px 14px; border-right:1px solid #e2e8f0; min-width:180px;">Display Name</th>
                       <th style="padding:12px 14px; border-right:1px solid #e2e8f0; width:130px; text-align:center;">Barcode</th>
-                      <th style="padding:12px 14px; border-right:1px solid #e2e8f0; width:120px; text-align:center;">Owner Price</th>
+                      <th style="padding:12px 14px; border-right:1px solid #e2e8f0; width:125px; text-align:center;">Distributor Price</th>
                       <th style="padding:12px 14px; border-right:1px solid #e2e8f0; width:170px; text-align:center;">
                         <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
                           <span>Total Value (₹) + Password</span>
@@ -3983,7 +3986,8 @@ class OwnerPortalApp {
                   <tbody class="stock-table-body">
                     ${filtered.map((item, idx) => {
       const stock = Number(item.stock) || 0;
-      const ownerPrice = Number(item.ownerPrice || item.price) || 0;
+      const distRaw = this._getDisplayDistributorPriceRaw(item);
+      const distNumeric = this._getDisplayNumericCost(item);
       const customerPrice = Number(item.customerPrice || item.price) || 0;
       const barVal = barcodeMap.get(item.stockItemId || item._id) || (item.barcode || '').trim() || ('MMW' + String(idx + 1).padStart(3, '0'));
       const stockColor = stock === 0 ? '#dc2626' : stock <= 1 ? '#dc2626' : stock <= 3 ? '#d97706' : '#16a34a';
@@ -4032,14 +4036,14 @@ class OwnerPortalApp {
                               </div>
                             </div>
                           </td>
-                          <td style="padding:10px 14px; text-align:center; color:#d97706; font-weight:600; border-right:1px solid #e2e8f0;">
+                          <td style="padding:10px 14px; text-align:center; color:#d97706; font-weight:700; border-right:1px solid #e2e8f0;">
                             ${this.stockTotalValueUnlocked
-          ? `₹${ownerPrice.toLocaleString('en-IN')}`
+          ? this.formatDistributorPrice(distRaw)
           : `<span style="color:#94a3b8; font-family:monospace; font-size:14px;">••••</span>`}
                           </td>
                           <td style="padding:10px 14px; text-align:center; font-weight:700; color:#1d4ed8; border-right:1px solid #e2e8f0;">
                             ${this.stockTotalValueUnlocked
-          ? (ownerPrice && stock ? `₹${(ownerPrice * stock).toLocaleString('en-IN')}` : '<span style="color:#9ca3af;">—</span>')
+          ? (distNumeric && stock ? `₹${(distNumeric * stock).toLocaleString('en-IN')}` : '<span style="color:#9ca3af;">—</span>')
           : '<span style="color:#94a3b8; font-family:monospace; font-size:14px;">••••</span>'}
                           </td>
                           <td style="padding:10px 14px; text-align:center; border-right:1px solid #e2e8f0;">
@@ -4048,7 +4052,9 @@ class OwnerPortalApp {
                             </span>
                           </td>
                           <td style="padding:10px 14px; text-align:center; font-weight:700; color:#0284c7; border-right:1px solid #e2e8f0;">
-                            ${item.emptyQty !== null && item.emptyQty !== undefined && Number(item.emptyQty) > 0 ? item.emptyQty : '<span style="color:#9ca3af;">—</span>'}
+                            ${this.stockTotalValueUnlocked
+          ? (item.emptyQty !== null && item.emptyQty !== undefined && Number(item.emptyQty) > 0 ? item.emptyQty : '<span style="color:#9ca3af;">—</span>')
+          : '<span style="color:#94a3b8; font-family:monospace; font-size:14px;">••••</span>'}
                           </td>
                           <td style="padding:10px 14px; text-align:center; font-weight:800; color:#0e7490; border-right:1px solid #e2e8f0;">
                             <span style="display:inline-block; min-width:30px; padding:3px 8px; background:#ecfeff; border:1px solid #a5f3fc; border-radius:6px;">${stock}</span>
@@ -4095,18 +4101,20 @@ class OwnerPortalApp {
                     <tr style="background:#0f172a; color:#fff; font-weight:700;">
                       <td colspan="3" style="padding:12px 16px; font-size:13px; border-right:1px solid #334155;">📊 TOTAL</td>
                       <td style="padding:12px 16px; text-align:center; font-size:13px; color:#fbbf24; border-right:1px solid #334155;">
-                        ${this.stockTotalValueUnlocked ? `₹${filtered.reduce((s, d) => s + (Number(d.ownerPrice || d.price) || 0), 0).toLocaleString('en-IN')} avg` : '<span style="color:#94a3b8; font-family:monospace;">••••</span>'}
+                        ${this.stockTotalValueUnlocked ? `₹${filtered.reduce((s, d) => s + this._getDisplayNumericCost(d), 0).toLocaleString('en-IN')} avg` : '<span style="color:#94a3b8; font-family:monospace;">••••</span>'}
                       </td>
                       <td style="padding:12px 16px; text-align:center; font-size:15px; font-weight:900; color:#86efac; border-right:1px solid #334155;">
                         ${this.stockTotalValueUnlocked
-        ? `<span style="color:#fbbf24; font-size:15px; font-weight:900;">₹${filtered.reduce((s, d) => s + ((Number(d.ownerPrice || d.price) || 0) * (Number(d.stock) || 0)), 0).toLocaleString('en-IN')}</span>`
+        ? `<span style="color:#fbbf24; font-size:15px; font-weight:900;">₹${filtered.reduce((s, d) => s + (this._getDisplayNumericCost(d) * (Number(d.stock) || 0)), 0).toLocaleString('en-IN')}</span>`
         : `<span style="color:#94a3b8; font-family:monospace;">••••</span>`}
                       </td>
                       <td style="padding:12px 16px; text-align:center; font-size:15px; font-weight:900; color:#86efac; border-right:1px solid #334155;">
                         ${filtered.reduce((s, d) => s + (d.inputQty > 0 ? Number(d.inputQty) : (Number(d.stock) || 0)), 0)} units
                       </td>
                       <td style="padding:12px 16px; text-align:center; font-size:13px; color:#38bdf8; border-right:1px solid #334155;">
-                        ${(() => { const em = filtered.reduce((s, d) => s + (Number(d.emptyQty) || 0), 0); return em > 0 ? em : '—'; })()}
+                        ${this.stockTotalValueUnlocked
+        ? (() => { const em = filtered.reduce((s, d) => s + (Number(d.emptyQty) || 0), 0); return em > 0 ? em : '—'; })()
+        : '<span style="color:#94a3b8; font-family:monospace;">••••</span>'}
                       </td>
                       <td style="padding:12px 16px; text-align:center; font-size:15px; font-weight:900; color:#67e8f9; border-right:1px solid #334155;">
                         ${filtered.reduce((s, d) => s + (Number(d.stock) || 0), 0)}
@@ -4581,12 +4589,30 @@ class OwnerPortalApp {
     return 'MMW' + String(maxNum + 1 + offset).padStart(3, '0');
   }
 
+  _getDisplayDistributorPriceRaw(item) {
+    if (!item) return '';
+    if (item.distributorPrice !== undefined && item.distributorPrice !== null && String(item.distributorPrice).trim() !== '') {
+      return item.distributorPrice;
+    }
+    if (item.ownerPrice !== undefined && item.ownerPrice !== null && String(item.ownerPrice).trim() !== '') {
+      return item.ownerPrice;
+    }
+    return (item.price !== undefined && item.price !== null) ? item.price : '';
+  }
+
+  _getDisplayNumericCost(item) {
+    const raw = this._getDisplayDistributorPriceRaw(item);
+    const s = String(raw ?? '').trim();
+    if (s !== '' && /^-?\d+(\.\d+)?$/.test(s)) return Number(s) || 0;
+    return Number(item?.ownerPrice || item?.price) || 0;
+  }
+
   async saveDisplayStock() {
     const displayName = document.getElementById('stk_displayName')?.value?.trim();
     const barcode = document.getElementById('stk_barcode')?.value?.trim() || this._generateNextDisplayBarcode();
     const stock = document.getElementById('stk_stock')?.value;
     const emptyRaw = document.getElementById('stk_emptyQty')?.value;
-    const ownerPrice = document.getElementById('stk_ownerPrice')?.value;
+    const distPriceRaw = document.getElementById('stk_distributorPrice')?.value?.trim() ?? '';
 
     // Auto-generate displayId from name + barcode
     const displayId = barcode || displayName?.replace(/\s+/g, '-').toUpperCase().substring(0, 20) || 'DISP-' + Date.now();
@@ -4599,6 +4625,7 @@ class OwnerPortalApp {
     const inputQty = Number(stock) || 0;
     const emptyQty = (emptyRaw !== undefined && emptyRaw !== null && String(emptyRaw).trim() !== '' && !isNaN(Number(emptyRaw))) ? Number(emptyRaw) : null;
     const finalStock = (emptyQty !== null && emptyQty > 0) ? Math.round(inputQty * emptyQty) : inputQty;
+    const distNumeric = (distPriceRaw !== '' && /^-?\d+(\.\d+)?$/.test(distPriceRaw)) ? Number(distPriceRaw) : null;
 
     const data = {
       displayName,
@@ -4607,9 +4634,10 @@ class OwnerPortalApp {
       stock: finalStock,
       inputQty,
       emptyQty,
-      ownerPrice: ownerPrice ? Number(ownerPrice) : null,
+      distributorPrice: distPriceRaw,
+      ownerPrice: distNumeric,
       customerPrice: null,
-      price: ownerPrice ? Number(ownerPrice) : null,
+      price: distNumeric,
       history: [{ change: finalStock, stockAfter: finalStock, date: new Date().toLocaleDateString('en-IN') }]
     };
 
@@ -4807,8 +4835,8 @@ class OwnerPortalApp {
             </div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
               <div>
-                <label style="font-size:13px; font-weight:600; color:#374151; display:block; margin-bottom:4px;">Owner Price (₹)</label>
-                <input id="edit_ownerPrice" class="input" type="number" min="0" value="${item.ownerPrice || item.price || ''}"
+                <label style="font-size:13px; font-weight:600; color:#374151; display:block; margin-bottom:4px;">Distributor Price</label>
+                <input id="edit_distributorPrice" class="input" type="text" value="${this.escapeHtml(String(this._getDisplayDistributorPriceRaw(item)))}" placeholder="Amount or code (e.g. 500 / R500)"
                   style="width:100%; background:#f8fafc; color:#111; border:1px solid #d1d5db;">
               </div>
               <div>
@@ -4849,7 +4877,7 @@ class OwnerPortalApp {
     const displayName = document.getElementById('edit_displayName')?.value?.trim();
     const displayId = document.getElementById('edit_displayId')?.value?.trim();
     const barcode = document.getElementById('edit_barcode')?.value?.trim() || displayId;
-    const ownerPrice = document.getElementById('edit_ownerPrice')?.value;
+    const distPriceRaw = document.getElementById('edit_distributorPrice')?.value?.trim() ?? '';
     const customerPrice = document.getElementById('edit_customerPrice')?.value;
     const emptyRaw = document.getElementById('edit_emptyQty')?.value;
     const stockRaw = document.getElementById('edit_stock')?.value;
@@ -4859,15 +4887,18 @@ class OwnerPortalApp {
       return;
     }
 
+    const distNumeric = (distPriceRaw !== '' && /^-?\d+(\.\d+)?$/.test(distPriceRaw)) ? Number(distPriceRaw) : null;
+
     const updates = {
       displayName,
       displayId,
       barcode,
       emptyQty: (emptyRaw !== undefined && emptyRaw !== null && String(emptyRaw).trim() !== '' && !isNaN(Number(emptyRaw))) ? Number(emptyRaw) : null,
       stock: stockRaw !== '' && stockRaw !== undefined ? Number(stockRaw) : undefined,
-      ownerPrice: ownerPrice !== '' && ownerPrice !== null ? Number(ownerPrice) : null,
+      distributorPrice: distPriceRaw,
+      ownerPrice: distNumeric,
       customerPrice: customerPrice !== '' && customerPrice !== null ? Number(customerPrice) : null,
-      price: customerPrice !== '' && customerPrice !== null ? Number(customerPrice) : (ownerPrice !== '' && ownerPrice !== null ? Number(ownerPrice) : null)
+      price: customerPrice !== '' && customerPrice !== null ? Number(customerPrice) : distNumeric
     };
 
     try {
@@ -7298,18 +7329,19 @@ class OwnerPortalApp {
     const win = window.open('', '_blank', 'width=900,height=700');
     const rows = data.map((d, i) => {
       const stock = Number(d.stock) || 0;
+      const distRaw = this._getDisplayDistributorPriceRaw(d);
       const stockColor = stock === 0 ? '#dc2626' : stock <= 1 ? '#dc2626' : '#16a34a';
       const statusLabel = stock === 0 ? 'Out of Stock' : stock <= 1 ? 'Last 1 - Reorder!' : 'In Stock';
       return `<tr style="background:${i % 2 === 0 ? '#fff' : '#f9fafb'}">
         <td>${i + 1}</td>
         <td>${d.displayName}</td>
         <td>${d.displayId}</td>
-        <td>${this.stockTotalValueUnlocked ? (d.price ? '₹' + Number(d.price).toLocaleString('en-IN') : '—') : '••••'}</td>
+        <td>${this.stockTotalValueUnlocked ? this.formatDistributorPrice(distRaw) : '••••'}</td>
         <td style="font-weight:900; color:${stockColor};">${stock}</td>
         <td style="color:${stockColor}; font-weight:700;">${statusLabel}</td>
       </tr>`;
     }).join('');
-    const totalValue = data.reduce((sum, d) => sum + ((Number(d.price) || 0) * (Number(d.stock) || 0)), 0);
+    const totalValue = data.reduce((sum, d) => sum + (this._getDisplayNumericCost(d) * (Number(d.stock) || 0)), 0);
     win.document.write(`
       <!DOCTYPE html><html><head><title>Display Stock Report</title>
       <style>
@@ -7323,7 +7355,7 @@ class OwnerPortalApp {
       </style></head><body>
       <h2>MANJULA MOBILE WORLD — Display Stock Report</h2>
       <p style="color:#6b7280;font-size:12px;">Generated: ${new Date().toLocaleString('en-IN')} | Total Items: ${data.length}</p>
-      <table><thead><tr><th>#</th><th>Display Name</th><th>Display ID</th><th>Price</th><th>Stock Qty</th><th>Status</th></tr></thead>
+      <table><thead><tr><th>#</th><th>Display Name</th><th>Display ID</th><th>Distributor Price</th><th>Stock Qty</th><th>Status</th></tr></thead>
       <tbody>${rows}</tbody></table>
       <div class="total">Total Stock Value: ${this.stockTotalValueUnlocked ? '₹' + totalValue.toLocaleString('en-IN') : '••••'}</div>
       <br><button onclick="window.print()" style="padding:10px 24px;background:#1e293b;color:#fff;border:none;border-radius:6px;font-size:14px;cursor:pointer;">🖨️ Print / Save as PDF</button>
@@ -7334,11 +7366,12 @@ class OwnerPortalApp {
 
   exportDisplayStockXL() {
     const data = this.displayStock || [];
-    const headers = ['#', 'Display Name', 'Display ID', 'Price (Rs)', 'Stock Qty', 'Status'];
+    const headers = ['#', 'Display Name', 'Display ID', 'Distributor Price', 'Stock Qty', 'Status'];
     const rows = data.map((d, i) => {
       const stock = Number(d.stock) || 0;
+      const distRaw = this._getDisplayDistributorPriceRaw(d);
       const status = stock === 0 ? 'Out of Stock' : stock <= 1 ? 'Last 1 - Reorder!' : 'In Stock';
-      return [i + 1, d.displayName, d.displayId, this.stockTotalValueUnlocked ? (Number(d.price) || 0) : '••••', stock, status];
+      return [i + 1, d.displayName, d.displayId, this.stockTotalValueUnlocked ? (distRaw !== '' ? String(distRaw) : '—') : '••••', stock, status];
     });
     this._downloadCSV('display_stock', headers, rows);
   }
@@ -11904,6 +11937,8 @@ deletePurchaseRow(idx) {
             }
             const displayId = 'DS-' + barcode;
 
+            const distStr = item.distributorPrice !== undefined && item.distributorPrice !== null ? String(item.distributorPrice).trim() : '';
+            const distNum = (distStr !== '' && /^-?\d+(\.\d+)?$/.test(distStr)) ? Number(distStr) : null;
             const stockData = {
               displayName: item.productName,
               displayId: displayId,
@@ -11911,9 +11946,10 @@ deletePurchaseRow(idx) {
               stock: item.quantity,
               inputQty: item.inputQty || item.quantity,
               emptyQty: item.emptyQty ?? null,
-              ownerPrice: item.ownerPrice || null,
+              distributorPrice: distStr,
+              ownerPrice: distNum || item.ownerPrice || null,
               customerPrice: item.customerPrice || null,
-              price: item.customerPrice || item.ownerPrice || null,
+              price: item.customerPrice || distNum || item.ownerPrice || null,
               history: [{ change: item.quantity, stockAfter: item.quantity, date: new Date().toLocaleDateString('en-IN'), note: `From purchase bill ${result.purchase.billNumber}` }]
             };
 
@@ -12191,10 +12227,12 @@ renderFullProductPage() {
           <div style="background:#1e293b; border:1px solid #334155; border-radius:12px; padding:18px 20px; margin-bottom:20px;">
             <div style="font-size:13px; font-weight:700; color:#f59e0b; margin-bottom:12px;">➕ Add New Product Entry</div>
             <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
-              <div style="flex:2; min-width:160px;">
+              <div style="flex:2; min-width:160px; position:relative;">
                 <label style="font-size:11px; color:#94a3b8; display:block; margin-bottom:4px;">Product Name *</label>
                 <input id="newShopProductName" type="text" placeholder="e.g. Samsung A54 OLED"
-                  style="width:100%; padding:9px 12px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:7px; font-size:13px;">
+                  style="width:100%; padding:9px 12px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:7px; font-size:13px;"
+                  oninput="app._showShopProductSuggestions(this.value)" autocomplete="off">
+                <div id="shopProductSuggestionsDropdown" style="display:none; position:absolute; left:0; right:0; top:100%; z-index:1000; background:#1e293b; border:1px solid #38bdf8; border-radius:0 0 8px 8px; max-height:200px; overflow-y:auto;"></div>
               </div>
               <div style="flex:1; min-width:130px;">
                 <label style="font-size:11px; color:#94a3b8; display:block; margin-bottom:4px;">Barcode *</label>
@@ -12297,6 +12335,69 @@ _fullProductScanEnter() {
     }, 100);
   }
 }
+
+  _showShopProductSuggestions(query) {
+    const dropdown = document.getElementById('shopProductSuggestionsDropdown');
+    if (!dropdown) return;
+    const q = (query || '').trim().toLowerCase();
+    if (!q) { dropdown.style.display = 'none'; return; }
+
+    // Collect from all sources
+    const results = [];
+    const seen = new Set();
+    const add = (name, barcode, source) => {
+      const key = (name || '').toLowerCase() + '|' + (barcode || '');
+      if (!name || seen.has(key)) return;
+      seen.add(key);
+      if (name.toLowerCase().includes(q) || (barcode || '').toLowerCase().includes(q)) {
+        results.push({ name, barcode: barcode || '', source });
+      }
+    };
+    (this.shopProducts || []).forEach(p => add(p.productName, p.barcode, 'Manual'));
+    (this.displayStock || []).forEach(d => add(d.displayName, d.barcode || d.displayId, 'Display'));
+    (this.sparePartsStock || []).forEach(s => add(s.partName, s.partId, 'Spare'));
+    (this.distributorProducts || []).forEach(p => add(p.productName, p.barcode, 'Purchase'));
+    (this.purchaseBills || []).forEach(bill => {
+      (bill.items || []).forEach(item => add(item.productName, item.barcode, 'Bill'));
+    });
+
+    if (results.length === 0) { dropdown.style.display = 'none'; return; }
+
+    const srcColor = s => s === 'Manual' ? '#f59e0b' : s === 'Display' ? '#a78bfa' : s === 'Spare' ? '#34d399' : '#38bdf8';
+    dropdown.innerHTML = results.slice(0, 12).map(r => `
+      <div onclick="app._selectShopProductSuggestion('${this.escapeHtml(r.name)}','${this.escapeHtml(r.barcode)}')"
+        style="padding:8px 12px; cursor:pointer; border-bottom:1px solid #334155; display:flex; align-items:center; justify-content:space-between;"
+        onmouseover="this.style.background='#0f172a'" onmouseout="this.style.background=''">
+        <div>
+          <span style="color:#f8fafc; font-size:13px; font-weight:600;">${this.escapeHtml(r.name)}</span>
+          <span style="background:rgba(255,255,255,0.06); color:${srcColor(r.source)}; font-size:10px; font-weight:700; padding:1px 5px; border-radius:3px; margin-left:6px;">${r.source}</span>
+        </div>
+        ${r.barcode ? `<span style="color:#4ade80; font-size:12px; font-family:monospace;">${this.escapeHtml(r.barcode)}</span>` : ''}
+      </div>
+    `).join('');
+    dropdown.style.display = 'block';
+
+    if (!this._shopProductDropdownListener) {
+      this._shopProductDropdownListener = e => {
+        if (!e.target.closest('#shopProductSuggestionsDropdown') && e.target.id !== 'newShopProductName') {
+          const dd = document.getElementById('shopProductSuggestionsDropdown');
+          if (dd) dd.style.display = 'none';
+          document.removeEventListener('mousedown', this._shopProductDropdownListener);
+          this._shopProductDropdownListener = null;
+        }
+      };
+      document.addEventListener('mousedown', this._shopProductDropdownListener);
+    }
+  }
+
+  _selectShopProductSuggestion(name, barcode) {
+    const nameInput = document.getElementById('newShopProductName');
+    const barcodeInput = document.getElementById('newShopProductBarcode');
+    if (nameInput) nameInput.value = name;
+    if (barcodeInput && barcode) barcodeInput.value = barcode;
+    const dd = document.getElementById('shopProductSuggestionsDropdown');
+    if (dd) dd.style.display = 'none';
+  }
 
   async saveNewShopProduct() {
   const name = document.getElementById('newShopProductName')?.value?.trim();
@@ -13017,7 +13118,7 @@ renderViewBillPage() {
             <div style="border-top: 2px solid #0f172a; padding-top: 16px; display: flex; justify-content: space-between; align-items: center; font-size: 14px;">
               <div style="color: #475569;">
                 <div>Total Purchased Products: <strong style="color: #0f172a;">${bill.totalProducts} Items</strong></div>
-                <div>Total Purchased Quantity: <strong style="color: #0f172a;">${bill.totalQuantity} Units</strong></div>
+                <div>Total Tally: <strong style="color: #0f172a;">${bill.totalQuantity} Units</strong></div>
               </div>
               <div style="text-align: right;">
                 <div style="font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase;">Total Purchase Amount</div>
@@ -13141,7 +13242,9 @@ renderEditDistributorPurchasePage() {
                     <th style="padding: 12px 14px; width: 40px; text-align: center;">#</th>
                     <th style="padding: 12px 14px; min-width: 200px;">Product Name *</th>
                     <th style="padding: 12px 14px; min-width: 130px;">Barcode</th>
-                    <th style="padding: 12px 14px; width: 90px; text-align: center;">Qty *</th>
+                    <th style="padding: 12px 14px; width: 80px; text-align: center;">Qty *</th>
+                    <th style="padding: 12px 14px; width: 80px; text-align: center; color:#0284c7;">Empty</th>
+                    <th style="padding: 12px 14px; width: 80px; text-align: center; color:#0e7490;">Tally</th>
                     <th style="padding: 12px 14px; min-width: 120px;">Dist. Price (₹)</th>
                     <th style="padding: 12px 14px; min-width: 120px;">Owner Price (₹)</th>
                     <th style="padding: 12px 14px; min-width: 120px;">Cust. Price (₹)</th>
@@ -13192,6 +13295,13 @@ renderEditPurchaseDraftTableRows() {
         <td style="padding: 8px 10px;">
           <input type="number" min="1" class="edit-pur-row-input" data-index="${idx}" data-field="qty" value="${row.qty || ''}" placeholder="Qty"
             style="width: 100%; padding: 8px 12px; background: #ffffff; border: 1px solid #cbd5e1; color: #0f172a; border-radius: 6px; font-size: 14px; text-align: center; font-weight: 600;">
+        </td>
+        <td style="padding: 8px 10px;">
+          <input type="number" min="0" step="any" class="edit-pur-row-input" data-index="${idx}" data-field="emptyQty" value="${row.emptyQty !== undefined && row.emptyQty !== null ? row.emptyQty : ''}" placeholder="Empty"
+            style="width: 100%; padding: 8px 12px; background: #f0f9ff; border: 1px solid #bae6fd; color: #0284c7; border-radius: 6px; font-size: 14px; text-align: center; font-weight: 700;">
+        </td>
+        <td style="padding: 8px 10px; text-align:center; font-weight:800; color:#0e7490;">
+          ${(() => { const q = parseInt(row.qty)||0; const e = parseFloat(row.emptyQty)||0; return q>0&&e>0 ? Math.round(q*e) : (q||'—'); })()}
         </td>
         <td style="padding: 8px 10px;">
           <input type="text" class="edit-pur-row-input" data-index="${idx}" data-field="dPrice" value="${this.escapeHtml(row.dPrice !== undefined && row.dPrice !== null ? String(row.dPrice) : '')}" placeholder="Dist. Price (No./Code)"
