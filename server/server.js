@@ -72,7 +72,7 @@ mongoose.connect(MONGODB_URI, {
   .then(() => {
     console.log('✅ Connected to MongoDB');
     console.log('📊 Connection pool size: 10');
-    
+
     // Drop the problematic 'id' index if it exists (after connection is established)
     Product.collection.dropIndex('id_1').then(() => {
       console.log('✅ Dropped id_1 index');
@@ -108,7 +108,7 @@ const productSchema = new mongoose.Schema({
   qrPassword: String,
   trackingStatus: String,
   ownerGender: String
-}, { 
+}, {
   timestamps: true,
   // Optimize for read performance
   autoIndex: true
@@ -137,7 +137,7 @@ const trackingSchema = new mongoose.Schema({
   amount: { type: Number, default: 0 },
   discount: { type: Number, default: 0 },
   advanceAmount: { type: Number, default: 0 },
-  paidAmount:    { type: Number, default: 0 },
+  paidAmount: { type: Number, default: 0 },
   totalReceived: { type: Number, default: 0 },
   balanceAmount: { type: Number, default: 0 },
   balancePaidDate: String,
@@ -174,7 +174,7 @@ const orderSchema = new mongoose.Schema({
     fileName: String,
     uploadTime: String
   }
-}, { 
+}, {
   timestamps: true,
   strict: false // Allow additional fields that might not be in schema
 });
@@ -222,32 +222,33 @@ const ServiceRecord = mongoose.model('ServiceRecord', serviceSchema);
 
 // Display Stock Schema
 const displayStockSchema = new mongoose.Schema({
-  stockItemId:  { type: String, required: true, unique: true },
-  displayName:  { type: String, required: true },
-  displayId:    { type: String, required: true },
-  barcode:      { type: String, default: "" },
-  stock:        { type: Number, default: 0 },
-  inputQty:     { type: Number, default: null },
-  emptyQty:     { type: Number, default: null },
-  price:        { type: Number, default: null },
-  ownerPrice:   { type: Number, default: null },
-  customerPrice:{ type: Number, default: null },
-  history:      { type: Array, default: [] }
+  stockItemId: { type: String, required: true, unique: true },
+  displayName: { type: String, required: true },
+  displayId: { type: String, required: true },
+  barcode: { type: String, default: "" },
+  stock: { type: Number, default: 0 },
+  inputQty: { type: Number, default: null },
+  emptyQty: { type: Number, default: null },
+  distributorPrice: { type: mongoose.Schema.Types.Mixed, default: "" },
+  price: { type: Number, default: null },
+  ownerPrice: { type: Number, default: null },
+  customerPrice: { type: Number, default: null },
+  history: { type: Array, default: [] }
 }, { timestamps: true });
 
 const DisplayStock = mongoose.model('DisplayStock', displayStockSchema);
 
 // Spare Parts Stock Schema
 const sparePartsSchema = new mongoose.Schema({
-  partItemId:    { type: String, required: true, unique: true },
-  partName:      { type: String, required: true },
-  partId:        { type: String, required: true },
-  stock:         { type: Number, default: 0 },
-  inputQty:      { type: Number, default: null },
-  emptyQty:      { type: Number, default: null },
-  ownerPrice:    { type: Number, default: null },
+  partItemId: { type: String, required: true, unique: true },
+  partName: { type: String, required: true },
+  partId: { type: String, required: true },
+  stock: { type: Number, default: 0 },
+  inputQty: { type: Number, default: null },
+  emptyQty: { type: Number, default: null },
+  ownerPrice: { type: Number, default: null },
   customerPrice: { type: Number, default: null },
-  history:       { type: Array, default: [] }
+  history: { type: Array, default: [] }
 }, { timestamps: true });
 
 const SpareParts = mongoose.model('SpareParts', sparePartsSchema);
@@ -255,8 +256,8 @@ const SpareParts = mongoose.model('SpareParts', sparePartsSchema);
 // Shop Product Schema — standalone barcode+name registry for "Full Product of the Shop" page
 const shopProductSchema = new mongoose.Schema({
   shopProductId: { type: String, required: true, unique: true },
-  productName:   { type: String, required: true, trim: true },
-  barcode:       { type: String, required: true, unique: true, trim: true }
+  productName: { type: String, required: true, trim: true },
+  barcode: { type: String, required: true, unique: true, trim: true }
 }, { timestamps: true });
 const ShopProduct = mongoose.model('ShopProduct', shopProductSchema);
 
@@ -322,7 +323,7 @@ const uploadImageToCloud = async (base64Data, fileName) => {
     // File saving disabled - screenshots only stored in database as base64
     console.log('📸 File saving disabled - screenshots stored in database only');
     return null; // No file URL returned
-    
+
     /* File saving functionality disabled
     const base64Image = base64Data.split(',')[1];
     console.log('📸 Using local storage for image upload');
@@ -338,7 +339,7 @@ const uploadImageToCloud = async (base64Data, fileName) => {
 const saveImageLocally = async (base64Data, fileName) => {
   console.log('📸 File saving disabled - screenshots stored in database only');
   return null; // No file saving
-  
+
   /* File saving functionality disabled
   try {
     const fs = require('fs');
@@ -403,15 +404,15 @@ app.get('/health', (req, res) => {
     memory: process.memoryUsage(),
     pid: process.pid
   };
-  
+
   console.log(`🏥 Health check requested at ${healthCheck.timestamp}`);
   res.status(200).json(healthCheck);
 });
 
 // Keep-alive endpoint (lightweight)
 app.get('/ping', (req, res) => {
-  res.status(200).json({ 
-    status: 'alive', 
+  res.status(200).json({
+    status: 'alive',
     timestamp: new Date().toISOString(),
     uptime: Math.floor(process.uptime())
   });
@@ -546,9 +547,9 @@ const sendOtpEmail = async (otp) => {
 app.post('/api/admin/send-otp', async (req, res) => {
   const { phone, password } = req.body;
 
-  const expectedPhone = process.env.ADMIN_PHONE        || '9840694616';
-  const salt          = process.env.ADMIN_SALT         || 'mmw2026';
-  const expectedHash  = process.env.ADMIN_PASSWORD_HASH || '2cb298af21d955b3da5139b96971eef8f23b3d7e6a2f54dc7c3aa9d208b5750d';
+  const expectedPhone = process.env.ADMIN_PHONE || '9840694616';
+  const salt = process.env.ADMIN_SALT || 'mmw2026';
+  const expectedHash = process.env.ADMIN_PASSWORD_HASH || '2cb298af21d955b3da5139b96971eef8f23b3d7e6a2f54dc7c3aa9d208b5750d';
 
   const inputHash = crypto.createHmac('sha256', salt).update(password || '').digest('hex');
 
@@ -570,20 +571,20 @@ app.post('/api/admin/send-otp', async (req, res) => {
     if (mailResult.success) {
       return res.json({ success: true, message: 'OTP sent to registered email address.' });
     } else {
-      return res.json({ 
-        success: true, 
-        warning: true, 
-        message: 'OTP generated. Mail delivery failed (SMTP credentials not configured in .env). Check server console for OTP.' 
+      return res.json({
+        success: true,
+        warning: true,
+        message: 'OTP generated. Mail delivery failed (SMTP credentials not configured in .env). Check server console for OTP.'
       });
     }
   } catch (error) {
     console.error('❌ Error sending OTP mail:', error);
     // Print OTP to logs as fallback
     console.log(`🔑 [OTP Verification Fallback] Generated OTP for ${phone}: ${otp}`);
-    return res.json({ 
-      success: true, 
-      warning: true, 
-      message: `OTP generated. Mail sending error: ${error.message}. Check server console for OTP.` 
+    return res.json({
+      success: true,
+      warning: true,
+      message: `OTP generated. Mail sending error: ${error.message}. Check server console for OTP.`
     });
   }
 });
@@ -592,9 +593,9 @@ app.post('/api/admin/send-otp', async (req, res) => {
 app.post('/api/admin/login', (req, res) => {
   const { phone, password, otp } = req.body;
 
-  const expectedPhone = process.env.ADMIN_PHONE        || '9840694616';
-  const salt          = process.env.ADMIN_SALT         || 'mmw2026';
-  const expectedHash  = process.env.ADMIN_PASSWORD_HASH || '2cb298af21d955b3da5139b96971eef8f23b3d7e6a2f54dc7c3aa9d208b5750d';
+  const expectedPhone = process.env.ADMIN_PHONE || '9840694616';
+  const salt = process.env.ADMIN_SALT || 'mmw2026';
+  const expectedHash = process.env.ADMIN_PASSWORD_HASH || '2cb298af21d955b3da5139b96971eef8f23b3d7e6a2f54dc7c3aa9d208b5750d';
 
   const inputHash = crypto.createHmac('sha256', salt).update(password || '').digest('hex');
 
@@ -636,7 +637,7 @@ app.post('/api/admin/login', (req, res) => {
 app.post('/api/direct-test', async (req, res) => {
   try {
     console.log('🧪 DIRECT TEST: Creating order with screenshot...');
-    
+
     const testOrder = {
       orderId: 'DIRECT-TEST-' + Date.now(),
       customer: {
@@ -660,30 +661,30 @@ app.post('/api/direct-test', async (req, res) => {
         uploadTime: new Date().toISOString()
       }
     };
-    
+
     console.log('🧪 Test order object:', {
       orderId: testOrder.orderId,
       hasScreenshot: !!testOrder.paymentScreenshot,
       screenshotDataLength: testOrder.paymentScreenshot.data.length
     });
-    
+
     const order = new Order(testOrder);
     const savedOrder = await order.save();
-    
+
     console.log('✅ DIRECT TEST: Order saved successfully:', {
       orderId: savedOrder.orderId,
       hasScreenshot: !!savedOrder.paymentScreenshot,
       screenshotDataLength: savedOrder.paymentScreenshot?.data?.length,
       allFields: Object.keys(savedOrder.toObject())
     });
-    
+
     res.json({
       success: true,
       orderId: savedOrder.orderId,
       hasScreenshot: !!savedOrder.paymentScreenshot,
       screenshotDataLength: savedOrder.paymentScreenshot?.data?.length
     });
-    
+
   } catch (error) {
     console.error('❌ DIRECT TEST FAILED:', error);
     res.status(500).json({ error: error.message, stack: error.stack });
@@ -704,7 +705,7 @@ app.post('/api/debug-order', (req, res) => {
 app.post('/api/test-screenshot', async (req, res) => {
   try {
     console.log('🧪 Testing screenshot save capability...');
-    
+
     const testOrder = new Order({
       orderId: 'TEST-' + Date.now(),
       customer: { name: 'Test User', phone: '1234567890', email: 'test@test.com', address: 'Test Address' },
@@ -718,13 +719,13 @@ app.post('/api/test-screenshot', async (req, res) => {
         uploadTime: new Date().toISOString()
       }
     });
-    
+
     const saved = await testOrder.save();
     console.log('✅ Test order saved with screenshot:', !!saved.paymentScreenshot);
-    
+
     // Clean up test order
     await Order.deleteOne({ orderId: saved.orderId });
-    
+
     res.json({ success: true, hasScreenshot: !!saved.paymentScreenshot });
   } catch (error) {
     console.error('❌ Test failed:', error);
@@ -738,7 +739,7 @@ io.on('connection', (socket) => {
   connectedClients++;
   console.log('👤 Client connected:', socket.id);
   console.log('📊 Total connected clients:', connectedClients);
-  
+
   socket.on('disconnect', (reason) => {
     connectedClients--;
     console.log('👋 Client disconnected:', socket.id, '- Reason:', reason);
@@ -773,7 +774,7 @@ const fallbackProducts = [
     badge: "New"
   },
   {
-    id: "fallback-2", 
+    id: "fallback-2",
     name: "Samsung Galaxy S24 Ultra",
     category: "Smartphones",
     price: 124999,
@@ -788,7 +789,7 @@ const fallbackProducts = [
   {
     id: "fallback-3",
     name: "Screen Replacement Service",
-    category: "Services", 
+    category: "Services",
     price: 2999,
     originalPrice: 4999,
     image: "🔧",
@@ -803,7 +804,7 @@ const fallbackProducts = [
 app.get('/api/products', async (req, res) => {
   try {
     const startTime = Date.now();
-    
+
     // Check cache first
     const now = Date.now();
     if (productsCache && (now - cacheTimestamp) < CACHE_DURATION) {
@@ -814,14 +815,14 @@ app.get('/api/products', async (req, res) => {
     }
 
     console.log('📡 Fetching products from database...');
-    
+
     // Check if mongoose is connected
     if (mongoose.connection.readyState !== 1) {
       console.log('⚠️ Database not connected, using fallback data');
       res.set('Cache-Control', 'public, max-age=30');
       return res.json(fallbackProducts);
     }
-    
+
     // Use lean() for faster queries with timeout
     const products = await Product.find()
       .lean()
@@ -829,26 +830,26 @@ app.get('/api/products', async (req, res) => {
       .limit(100) // Limit results for faster loading
       .sort({ _id: -1 }) // Sort by _id is faster than createdAt
       .maxTimeMS(3000); // 3 second timeout for faster response
-    
+
     // Transform MongoDB _id to id for client compatibility
     const transformedProducts = products.map(p => ({
       ...p,
       id: p._id.toString()
     }));
-    
+
     // Update cache
     productsCache = transformedProducts;
     cacheTimestamp = now;
-    
+
     const duration = Date.now() - startTime;
     console.log(`✅ Returning ${transformedProducts.length} products (took ${duration}ms)`);
-    
+
     // Set cache headers
     res.set('Cache-Control', 'public, max-age=60');
     res.json(transformedProducts);
   } catch (error) {
     console.error('❌ Error fetching products:', error.message);
-    
+
     // Return fallback data on any error
     console.log('⚠️ Using fallback products due to database error');
     res.set('Cache-Control', 'public, max-age=30');
@@ -860,47 +861,47 @@ app.get('/api/products', async (req, res) => {
 app.post('/api/products', async (req, res) => {
   try {
     console.log('📦 [SERVER] Creating new product:', req.body.name);
-    
+
     // Check if mongoose is connected
     if (mongoose.connection.readyState !== 1) {
       console.log('⚠️ Database not connected, cannot create product');
-      return res.status(503).json({ 
+      return res.status(503).json({
         error: 'Database not available. Please try again later.',
-        offline: true 
+        offline: true
       });
     }
 
     const product = new Product(req.body);
-    
+
     // Add timeout to save operation
     const savedProduct = await Promise.race([
       product.save(),
-      new Promise((_, reject) => 
+      new Promise((_, reject) =>
         setTimeout(() => reject(new Error('Save operation timed out')), 8000)
       )
     ]);
-    
+
     const transformedProduct = {
       ...savedProduct.toObject(),
       id: savedProduct._id.toString()
     };
-    
+
     // Invalidate cache
     productsCache = null;
-    
+
     console.log('✅ [SERVER] Product created successfully:', transformedProduct.id);
     io.emit('product-added', transformedProduct);
     res.json(transformedProduct);
   } catch (error) {
     console.error('❌ [SERVER] Error creating product:', error.message);
-    
+
     if (error.message.includes('timed out') || error.message.includes('buffering timed out')) {
-      return res.status(504).json({ 
+      return res.status(504).json({
         error: 'Database operation timed out. Please check your connection and try again.',
-        timeout: true 
+        timeout: true
       });
     }
-    
+
     res.status(500).json({ error: error.message });
   }
 });
@@ -909,13 +910,13 @@ app.post('/api/products', async (req, res) => {
 app.patch('/api/products/:id', async (req, res) => {
   try {
     console.log('🔄 [SERVER] Updating product:', req.params.id);
-    
+
     // Check if mongoose is connected
     if (mongoose.connection.readyState !== 1) {
       console.log('⚠️ Database not connected, cannot update product');
-      return res.status(503).json({ 
+      return res.status(503).json({
         error: 'Database not available. Please try again later.',
-        offline: true 
+        offline: true
       });
     }
 
@@ -926,7 +927,7 @@ app.patch('/api/products/:id', async (req, res) => {
         { $set: req.body },
         { new: true }
       ),
-      new Promise((_, reject) => 
+      new Promise((_, reject) =>
         setTimeout(() => reject(new Error('Update operation timed out')), 8000)
       )
     ]);
@@ -951,14 +952,14 @@ app.patch('/api/products/:id', async (req, res) => {
     res.json(transformedProduct);
   } catch (error) {
     console.error('❌ [SERVER] Error updating product:', error.message);
-    
+
     if (error.message.includes('timed out') || error.message.includes('buffering timed out')) {
-      return res.status(504).json({ 
+      return res.status(504).json({
         error: 'Database operation timed out. Please check your connection and try again.',
-        timeout: true 
+        timeout: true
       });
     }
-    
+
     res.status(500).json({ error: error.message });
   }
 });
@@ -1005,7 +1006,7 @@ app.post('/api/print-label', async (req, res) => {
     const cmd = `copy /b "${tmpFile}" "\\\\.\\${printerName}"`;
     exec(cmd, (error, stdout, stderr) => {
       // Clean up temp file
-      try { fs.unlinkSync(tmpFile); } catch(e) {}
+      try { fs.unlinkSync(tmpFile); } catch (e) { }
 
       if (error) {
         console.error('❌ Print error:', error.message);
@@ -1141,26 +1142,26 @@ app.delete('/api/tracking/:qrId', async (req, res) => {
 app.get('/api/orders', async (req, res) => {
   try {
     console.log('📡 [SERVER] Loading orders from database...');
-    
+
     // Check if mongoose is connected
     if (mongoose.connection.readyState !== 1) {
       console.log('⚠️ Database not connected, returning empty orders');
       return res.json([]);
     }
-    
+
     // Add timeout to orders query
     const orders = await Promise.race([
       Order.find().sort({ orderDate: -1 }),
-      new Promise((_, reject) => 
+      new Promise((_, reject) =>
         setTimeout(() => reject(new Error('Orders query timed out')), 5000)
       )
     ]);
-    
+
     console.log('📤 [SERVER] Sending orders to client:', {
       totalOrders: orders.length,
       ordersWithScreenshots: orders.filter(o => o.paymentScreenshot?.data).length
     });
-    
+
     // Debug each order's screenshot data
     orders.forEach((order, index) => {
       if (order.paymentScreenshot) {
@@ -1172,16 +1173,16 @@ app.get('/api/orders', async (req, res) => {
         });
       }
     });
-    
+
     res.json(orders);
   } catch (error) {
     console.error('❌ [SERVER] Error fetching orders:', error.message);
-    
+
     if (error.message.includes('timed out')) {
       console.log('⚠️ [SERVER] Orders query timed out, returning empty array');
       return res.json([]);
     }
-    
+
     res.status(500).json({ error: error.message });
   }
 });
@@ -1197,20 +1198,20 @@ app.post('/api/orders', async (req, res) => {
       paymentMethod: req.body.paymentMethod,
       fileName: req.body.paymentScreenshot?.fileName
     });
-    
+
     // Validate screenshot data if present
     if (req.body.paymentScreenshot && req.body.paymentScreenshot.data) {
       if (!req.body.paymentScreenshot.data.startsWith('data:image/')) {
         console.error('❌ Invalid screenshot data format');
         return res.status(400).json({ error: 'Invalid screenshot data format' });
       }
-      
+
       if (req.body.paymentScreenshot.data.length > 10 * 1024 * 1024) { // 10MB limit
         console.error('❌ Screenshot data too large:', req.body.paymentScreenshot.data.length);
         return res.status(400).json({ error: 'Screenshot data too large' });
       }
     }
-    
+
     // Create order object explicitly
     const orderData = {
       orderId: req.body.orderId,
@@ -1221,17 +1222,17 @@ app.post('/api/orders', async (req, res) => {
       status: req.body.status || 'Pending',
       orderDate: req.body.orderDate || new Date()
     };
-    
+
     // Process screenshot data if present - store base64 directly in database only (no file saving)
     if (req.body.paymentScreenshot && req.body.paymentScreenshot.data) {
       console.log('📸 Processing screenshot - storing in database only (no file saving)...');
-      
+
       orderData.paymentScreenshot = {
         data: req.body.paymentScreenshot.data, // Store base64 directly in database only
         fileName: req.body.paymentScreenshot.fileName,
         uploadTime: req.body.paymentScreenshot.uploadTime
       };
-      
+
       console.log('📸 Screenshot stored in database only:', {
         hasData: !!orderData.paymentScreenshot.data,
         fileName: orderData.paymentScreenshot.fileName,
@@ -1239,10 +1240,10 @@ app.post('/api/orders', async (req, res) => {
         note: 'No file saved to disk'
       });
     }
-    
+
     const order = new Order(orderData);
     const savedOrder = await order.save();
-    
+
     console.log('✅ Order saved to MongoDB:', {
       orderId: savedOrder.orderId,
       hasScreenshot: !!savedOrder.paymentScreenshot,
@@ -1251,10 +1252,10 @@ app.post('/api/orders', async (req, res) => {
       screenshotSavedCorrectly: savedOrder.paymentScreenshot?.data?.startsWith('data:image/'),
       allFields: Object.keys(savedOrder.toObject())
     });
-    
+
     io.emit('order-added', savedOrder);
     console.log('📡 Order broadcasted via socket');
-    
+
     res.json(savedOrder);
   } catch (error) {
     console.error('❌ Error saving order:', error);
@@ -1280,12 +1281,12 @@ app.delete('/api/orders/:orderId', async (req, res) => {
   try {
     console.log('🗑️ Deleting order:', req.params.orderId);
     const deletedOrder = await Order.findOneAndDelete({ orderId: req.params.orderId });
-    
+
     if (!deletedOrder) {
       console.log('⚠️ Order not found:', req.params.orderId);
       return res.status(404).json({ error: 'Order not found' });
     }
-    
+
     console.log('✅ Order deleted successfully:', req.params.orderId);
     io.emit('order-deleted', { orderId: req.params.orderId });
     res.json({ success: true });
@@ -1299,20 +1300,20 @@ app.delete('/api/orders/:orderId', async (req, res) => {
 app.post('/api/test-image-upload', async (req, res) => {
   try {
     const { imageData, fileName } = req.body;
-    
+
     if (!imageData || !fileName) {
       return res.status(400).json({ error: 'Missing imageData or fileName' });
     }
-    
+
     console.log('🧪 Testing image processing (no file saving):', {
       fileName: fileName,
       dataLength: imageData.length,
       isValidFormat: imageData.startsWith('data:image/')
     });
-    
+
     // Process image data without saving to file
     console.log('✅ Image processed successfully (stored in memory only)');
-    
+
     res.json({
       success: true,
       originalFileName: fileName,
@@ -1425,7 +1426,7 @@ app.get('/api/display-stock/next-barcode', async (req, res) => {
     let maxNum = 0;
 
     allItems.forEach(item => {
-      const bc  = (item.barcode   || '').trim();
+      const bc = (item.barcode || '').trim();
       const did = (item.displayId || '').trim();
       // New MMW-number: MMW001
       const mMmw = bc.match(/^MMW(\d+)$/i) || did.match(/^MMW(\d+)$/i);
@@ -1459,7 +1460,7 @@ app.post('/api/display-stock/backfill-barcodes', async (req, res) => {
     // Find the current max number from items that already have one
     let maxNum = 0;
     allItems.forEach(item => {
-      const bc  = (item.barcode || '').trim();
+      const bc = (item.barcode || '').trim();
       const did = (item.displayId || '').trim();
       const mMmw = bc.match(/^MMW(\d+)$/i) || did.match(/^MMW(\d+)$/i);
       if (mMmw) { const n = parseInt(mMmw[1], 10); if (!isNaN(n) && n > maxNum) maxNum = n; }
@@ -1526,7 +1527,7 @@ app.post('/api/display-stock', async (req, res) => {
 
 app.put('/api/display-stock/:stockItemId', async (req, res) => {
   try {
-    const { displayName, displayId, barcode, price, ownerPrice, customerPrice, stock, inputQty, emptyQty } = req.body;
+    const { displayName, displayId, barcode, price, ownerPrice, customerPrice, distributorPrice, stock, inputQty, emptyQty } = req.body;
     const updateFields = {
       displayName,
       displayId,
@@ -1535,6 +1536,7 @@ app.put('/api/display-stock/:stockItemId', async (req, res) => {
       ownerPrice: ownerPrice ?? null,
       customerPrice: customerPrice ?? null
     };
+    if (distributorPrice !== undefined) updateFields.distributorPrice = parseDistributorPriceValue(distributorPrice);
     if (stock !== undefined) updateFields.stock = stock;
     if (inputQty !== undefined) updateFields.inputQty = inputQty;
     if (emptyQty !== undefined) updateFields.emptyQty = emptyQty;
@@ -1593,12 +1595,12 @@ app.delete('/api/display-stock/:stockItemId', async (req, res) => {
 app.post('/api/send-order-sms', async (req, res) => {
   try {
     const { orderDetails, ownerPhone } = req.body;
-    
+
     // Prepare SMS message
-    const itemsList = orderDetails.items.map(item => 
+    const itemsList = orderDetails.items.map(item =>
       `${item.name} x${item.quantity} = Rs${item.price * item.quantity}`
     ).join(', ');
-    
+
     const smsMessage = `New Order #${orderDetails.id}
 Customer: ${orderDetails.customer.name}
 Phone: ${orderDetails.customer.phone}
@@ -1606,13 +1608,13 @@ Address: ${orderDetails.customer.address}
 Items: ${itemsList}
 Total: Rs${orderDetails.total}
 Payment: ${orderDetails.paymentMethod}`;
-    
+
     // Log order details (SMS will be sent via SMS service)
     console.log('📱 New Order - SMS to be sent:');
     console.log('To:', ownerPhone);
     console.log('Message:', smsMessage);
     console.log('---');
-    
+
     // TODO: Integrate with SMS service (Fast2SMS, Twilio, MSG91, etc.)
     // Example with Fast2SMS (you'll need to sign up and get API key):
     /*
@@ -1631,12 +1633,12 @@ Payment: ${orderDetails.paymentMethod}`;
       })
     });
     */
-    
+
     // For now, just log and return success
-    res.json({ 
-      success: true, 
+    res.json({
+      success: true,
       message: 'Order received and SMS queued',
-      orderId: orderDetails.id 
+      orderId: orderDetails.id
     });
   } catch (error) {
     console.error('Error processing order:', error);
@@ -1993,12 +1995,12 @@ app.post('/api/distributors/:id/purchases', async (req, res) => {
     await distributor.save();
 
     console.log(`✅ Saved purchase ${billNumber} for distributor ${distributor.name} (${processedItems.length} items, total ₹${totalAmount})`);
-    
+
     if (io) {
       io.emit('purchase-bill-added', purchaseDoc);
       io.emit('distributor-updated', distributor);
     }
-    
+
     res.json({ success: true, purchase: purchaseDoc });
   } catch (error) {
     console.error('❌ Error saving purchase:', error);
@@ -2119,6 +2121,8 @@ app.put('/api/purchase-bills/:billNumber', async (req, res) => {
 
       if (distProd) {
         distProd.currentStock = Math.max(0, distProd.currentStock + qtyDiff);
+        distProd.lastInputQty = inputQty;
+        distProd.lastEmptyQty = emptyQty;
         distProd.distributorPrice = dPrice;
         distProd.ownerPrice = oPrice;
         distProd.customerPrice = cPrice;
@@ -2131,6 +2135,8 @@ app.put('/api/purchase-bills/:billNumber', async (req, res) => {
           productName: pName,
           barcode: pBarcode,
           currentStock: qty,
+          lastInputQty: inputQty,
+          lastEmptyQty: emptyQty,
           distributorPrice: dPrice,
           ownerPrice: oPrice,
           customerPrice: cPrice

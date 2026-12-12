@@ -67,6 +67,7 @@ class OwnerPortalApp {
     this.spareTotalValueUnlocked = false;
     this.trackingAmountUnlocked = false;
     this.newTrackingSpares = []; // spare parts used in current tracking entry
+    this.editTrackingSpares = []; // spare parts used when editing an existing tracking entry
     this._fullProductSearch = '';
     this._fullProductHighlight = null;
     this._fullProductNotFound = null;
@@ -2498,34 +2499,7 @@ class OwnerPortalApp {
         </div>
 
         <!-- Spare Parts -->
-        <div style="margin-bottom:10px; background:rgba(15,23,42,0.6); border:1px solid #334155; border-radius:8px; padding:10px 12px;">
-          <label style="font-size:12px; font-weight:700; color:#38bdf8; display:block; margin-bottom:6px;">🔩 Spare Parts Used (Optional)</label>
-          <div style="position:relative; display:flex; gap:6px; margin-bottom:6px;">
-            <div style="flex:1; position:relative;">
-              <input type="text" id="sparePartScanInput" placeholder="Type display or spare part name / barcode..."
-                style="width:100%; padding:7px 10px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:7px; font-size:12px; font-family:monospace; box-sizing:border-box;"
-                oninput="app._showSparePartsSuggestions(this.value)"
-                onkeydown="if(event.key==='Enter'){event.preventDefault();app.addSparePartToTracking();}"
-                autocomplete="off">
-              <div id="sparePartsSuggestionsDropdown" style="display:none; position:absolute; left:0; right:0; top:100%; z-index:1000; background:#1e293b; border:1px solid #38bdf8; border-radius:0 0 8px 8px; max-height:200px; overflow-y:auto;"></div>
-            </div>
-            <button type="button" onclick="app.addSparePartToTracking()"
-              style="background:#0ea5e9; color:#fff; border:none; border-radius:7px; padding:7px 12px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">➕ Add</button>
-          </div>
-          <div id="sparePartsUsedList">
-            ${(this.newTrackingSpares || []).length === 0
-        ? `<div style="color:#64748b; font-size:11px; text-align:center; padding:4px 0;">No items added yet.</div>`
-        : (this.newTrackingSpares || []).map((sp, i) => `
-                <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; border-radius:6px; padding:6px 10px; margin-bottom:4px;">
-                  <div>
-                    <span style="color:#f8fafc; font-weight:700; font-size:12px;">${this.escapeHtml(sp.partName)}</span>
-                    <span style="background:${sp.type === 'display' ? '#0e4a2a' : '#1e3a5f'}; color:${sp.type === 'display' ? '#34d399' : '#38bdf8'}; font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px; margin-left:6px;">${sp.type === 'display' ? '🖥️ Display' : '🔩 Spare'}</span>
-                  </div>
-                  <button type="button" onclick="app.removeSparePartFromTracking(${i})" style="background:transparent; border:none; color:#ef4444; font-size:14px; cursor:pointer;">🗑️</button>
-                </div>`).join('')
-      }
-          </div>
-        </div>
+        ${this._renderTrackingSparePartsSectionHTML('new')}
 
         <div style="display:flex; gap:10px;">
           <button class="btn btn-primary" data-action="save-new-tracking" style="flex:1; padding:9px;">Save Tracking</button>
@@ -2765,6 +2739,10 @@ class OwnerPortalApp {
             ${this.escapeHtml(tracking.issue || '')}
           </div>
         </div>
+        ${Array.isArray(tracking.sparePartsUsed) && tracking.sparePartsUsed.length > 0 ? `
+        <div style="margin-bottom: 10px; padding: 6px 10px; background: rgba(14, 165, 233, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 6px; font-size: 11px; font-weight: 700; color: #7dd3fc;">
+          🔩 ${tracking.sparePartsUsed.map(sp => this.escapeHtml(sp.partName || '')).filter(Boolean).join(', ')}
+        </div>` : ''}
         
         <!-- Action Buttons -->
         <div style="display: flex; gap: 6px; flex-wrap: wrap;">
@@ -7753,10 +7731,76 @@ class OwnerPortalApp {
     }
   }
 
-  // ── Spare Parts Used in Tracking ──────────────────────────────────────────
+  // ── Spare Parts Used in Tracking (shared between Create & Edit) ──────────
 
-  _showSparePartsSuggestions(query) {
-    const dropdown = document.getElementById('sparePartsSuggestionsDropdown');
+  _getTrackingSpareConfig(mode = 'new') {
+    if (mode === 'edit') {
+      return {
+        mode: 'edit',
+        prop: 'editTrackingSpares',
+        inputId: 'editSparePartScanInput',
+        dropdownId: 'editSparePartsSuggestionsDropdown',
+        listId: 'editSparePartsUsedList'
+      };
+    }
+    return {
+      mode: 'new',
+      prop: 'newTrackingSpares',
+      inputId: 'sparePartScanInput',
+      dropdownId: 'sparePartsSuggestionsDropdown',
+      listId: 'sparePartsUsedList'
+    };
+  }
+
+  _renderTrackingSparePartsItemsHTML(items, mode = 'new') {
+    if (!items || items.length === 0) {
+      return '<div style="color:#94a3b8; font-size:11px; text-align:center; padding:4px 0;">No items added yet.</div>';
+    }
+    const safeMode = this._escapeJsAttr(mode);
+    return items.map((sp, i) => `
+      <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; border-radius:6px; padding:6px 10px; margin-bottom:4px; gap:8px;">
+        <div style="min-width:0;">
+          <span style="color:#f8fafc; font-weight:700; font-size:12px;">${this.escapeHtml(sp.partName)}</span>
+          <span style="background:${sp.type === 'display' ? '#0e4a2a' : '#1e3a5f'}; color:${sp.type === 'display' ? '#34d399' : '#38bdf8'}; font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px; margin-left:6px;">${sp.type === 'display' ? '🖥️ Display' : '🔩 Spare'}</span>
+          ${sp.partId ? `<span style="color:#94a3b8; font-size:11px; margin-left:6px;">ID: ${this.escapeHtml(sp.partId)}</span>` : ''}
+          ${sp.stock !== undefined && sp.stock !== null ? `<span style="color:#34d399; font-size:11px; margin-left:6px;">Stock: ${sp.stock}</span>` : ''}
+        </div>
+        <button type="button" onclick="app.removeSparePartFromTracking(${i}, '${safeMode}')" style="background:transparent; border:none; color:#ef4444; font-size:14px; cursor:pointer; flex-shrink:0;">🗑️</button>
+      </div>`).join('');
+  }
+
+  _renderTrackingSparePartsSectionHTML(mode = 'new') {
+    const cfg = this._getTrackingSpareConfig(mode);
+    const items = this[cfg.prop] || [];
+    const safeMode = this._escapeJsAttr(cfg.mode);
+    const wrapStyle = mode === 'edit'
+      ? 'grid-column:1/-1; background:#0f172a; border:1px solid #334155; border-radius:8px; padding:12px;'
+      : 'margin-bottom:10px; background:rgba(15,23,42,0.6); border:1px solid #334155; border-radius:8px; padding:10px 12px;';
+    return `
+      <div style="${wrapStyle}">
+        <label style="font-size:12px; font-weight:700; color:#38bdf8; display:block; margin-bottom:6px;">🔩 Spare Parts Used (Optional)</label>
+        <div style="position:relative; display:flex; gap:6px; margin-bottom:6px;">
+          <div style="flex:1; position:relative;">
+            <input type="text" id="${cfg.inputId}" placeholder="Type display or spare part name / barcode..."
+              style="width:100%; padding:7px 10px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:7px; font-size:12px; font-family:monospace; box-sizing:border-box;"
+              oninput="app._showSparePartsSuggestions(this.value, '${safeMode}')"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();app.addSparePartToTracking('${safeMode}');}"
+              autocomplete="off">
+            <div id="${cfg.dropdownId}" style="display:none; position:absolute; left:0; right:0; top:100%; z-index:10050; background:#1e293b; border:1px solid #38bdf8; border-radius:0 0 8px 8px; max-height:200px; overflow-y:auto;"></div>
+          </div>
+          <button type="button" onclick="app.addSparePartToTracking('${safeMode}')"
+            style="background:#0ea5e9; color:#fff; border:none; border-radius:7px; padding:7px 12px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">➕ Add</button>
+        </div>
+        <div id="${cfg.listId}">
+          ${this._renderTrackingSparePartsItemsHTML(items, cfg.mode)}
+        </div>
+      </div>
+    `;
+  }
+
+  _showSparePartsSuggestions(query, mode = 'new') {
+    const cfg = this._getTrackingSpareConfig(mode);
+    const dropdown = document.getElementById(cfg.dropdownId);
     if (!dropdown) return;
     const q = (query || '').trim().toLowerCase();
     if (!q) { dropdown.style.display = 'none'; return; }
@@ -7783,8 +7827,9 @@ class OwnerPortalApp {
 
     if (results.length === 0) { dropdown.style.display = 'none'; return; }
 
+    const safeMode = this._escapeJsAttr(cfg.mode);
     dropdown.innerHTML = results.slice(0, 12).map(r => `
-      <div onclick="app._selectSparePartSuggestion('${this.escapeHtml(r.code || r.name)}')"
+      <div onmousedown="event.preventDefault(); app._selectSparePartSuggestion('${this._escapeJsAttr(r.code || r.name)}', '${safeMode}')"
         style="padding:8px 12px; cursor:pointer; border-bottom:1px solid #334155; display:flex; align-items:center; justify-content:space-between;"
         onmouseover="this.style.background='#0f172a'" onmouseout="this.style.background=''">
         <div>
@@ -7797,56 +7842,74 @@ class OwnerPortalApp {
     `).join('');
     dropdown.style.display = 'block';
 
-    // Close dropdown when clicking outside
+    // Close dropdowns when clicking outside
     if (!this._spareDropdownListener) {
       this._spareDropdownListener = (e) => {
-        if (!e.target.closest('#sparePartsSuggestionsDropdown') && e.target.id !== 'sparePartScanInput') {
-          const dd = document.getElementById('sparePartsSuggestionsDropdown');
-          if (dd) dd.style.display = 'none';
-          document.removeEventListener('mousedown', this._spareDropdownListener);
-          this._spareDropdownListener = null;
-        }
+        ['new', 'edit'].forEach(m => {
+          const c = this._getTrackingSpareConfig(m);
+          if (!e.target.closest(`#${c.dropdownId}`) && e.target.id !== c.inputId) {
+            const dd = document.getElementById(c.dropdownId);
+            if (dd) dd.style.display = 'none';
+          }
+        });
       };
       document.addEventListener('mousedown', this._spareDropdownListener);
     }
   }
 
-  _selectSparePartSuggestion(code) {
-    const input = document.getElementById('sparePartScanInput');
+  _selectSparePartSuggestion(code, mode = 'new') {
+    const cfg = this._getTrackingSpareConfig(mode);
+    const input = document.getElementById(cfg.inputId);
     if (input) { input.value = code; input.focus(); }
-    const dd = document.getElementById('sparePartsSuggestionsDropdown');
+    const dd = document.getElementById(cfg.dropdownId);
     if (dd) dd.style.display = 'none';
-    this.addSparePartToTracking();
+    this.addSparePartToTracking(cfg.mode);
   }
 
-  addSparePartToTracking() {
-    const input = document.getElementById('sparePartScanInput');
+  addSparePartToTracking(mode = 'new') {
+    const cfg = this._getTrackingSpareConfig(mode);
+    const input = document.getElementById(cfg.inputId);
     const query = (input?.value || '').trim().toLowerCase();
     if (!query) return;
 
-    // Search spare parts first, then display stock
+    // Exact code/name match first across spare parts and display stock, then partial match
     let match = null;
     let matchType = null;
 
-    const sparePart = (this.sparePartsStock || []).find(sp =>
+    const exactSpare = (this.sparePartsStock || []).find(sp =>
       (sp.partId || '').toLowerCase() === query ||
+      (sp.partName || '').toLowerCase() === query
+    );
+    const sparePart = exactSpare || (this.sparePartsStock || []).find(sp =>
       (sp.partId || '').toLowerCase().includes(query) ||
       (sp.partName || '').toLowerCase().includes(query)
     );
-    if (sparePart) { match = sparePart; matchType = 'spare'; }
+    const exactDisplay = (this.displayStock || []).find(d =>
+      (d.barcode || '').toLowerCase() === query ||
+      (d.displayId || '').toLowerCase() === query ||
+      (d.displayName || '').toLowerCase() === query
+    );
+    const displayItem = exactDisplay || (this.displayStock || []).find(d =>
+      (d.barcode || '').toLowerCase().includes(query) ||
+      (d.displayId || '').toLowerCase().includes(query) ||
+      (d.displayName || '').toLowerCase().includes(query)
+    );
 
-    if (!match) {
-      const displayItem = (this.displayStock || []).find(d =>
-        (d.barcode || '').toLowerCase() === query ||
-        (d.barcode || '').toLowerCase().includes(query) ||
-        (d.displayId || '').toLowerCase() === query ||
-        (d.displayId || '').toLowerCase().includes(query) ||
-        (d.displayName || '').toLowerCase().includes(query)
-      );
-      if (displayItem) { match = displayItem; matchType = 'display'; }
+    if (exactSpare) {
+      match = exactSpare;
+      matchType = 'spare';
+    } else if (exactDisplay) {
+      match = exactDisplay;
+      matchType = 'display';
+    } else if (sparePart) {
+      match = sparePart;
+      matchType = 'spare';
+    } else if (displayItem) {
+      match = displayItem;
+      matchType = 'display';
     }
 
-    const list = document.getElementById('sparePartsUsedList');
+    const list = document.getElementById(cfg.listId);
 
     const showMsg = (text, color) => {
       if (!list) return;
@@ -7864,12 +7927,12 @@ class OwnerPortalApp {
 
     if (!match) { showMsg(`⚠️ No item found for: "${input.value.trim()}"`, '#f87171'); input.value = ''; return; }
     if (itemStock <= 0) { showMsg(`⚠️ "${itemName}" is out of stock!`, '#f97316'); input.value = ''; return; }
-    if ((this.newTrackingSpares || []).find(sp => sp.itemId === itemId)) {
+    if ((this[cfg.prop] || []).find(sp => sp.itemId === itemId)) {
       showMsg(`ℹ️ "${itemName}" already added.`, '#facc15'); input.value = ''; return;
     }
 
-    if (!this.newTrackingSpares) this.newTrackingSpares = [];
-    this.newTrackingSpares.push({
+    if (!this[cfg.prop]) this[cfg.prop] = [];
+    this[cfg.prop].push({
       itemId,
       partName: itemName,
       partId: itemCode,
@@ -7877,37 +7940,59 @@ class OwnerPortalApp {
       type: matchType   // 'spare' or 'display'
     });
     input.value = '';
-    const dd = document.getElementById('sparePartsSuggestionsDropdown');
+    const dd = document.getElementById(cfg.dropdownId);
     if (dd) dd.style.display = 'none';
-    this._renderSparePartsUsedList();
+    this._renderSparePartsUsedList(cfg.mode);
     input.focus();
   }
 
-  removeSparePartFromTracking(idx) {
-    if (!this.newTrackingSpares) return;
-    this.newTrackingSpares.splice(idx, 1);
-    this._renderSparePartsUsedList();
+  removeSparePartFromTracking(idx, mode = 'new') {
+    const cfg = this._getTrackingSpareConfig(mode);
+    if (!this[cfg.prop]) return;
+    this[cfg.prop].splice(idx, 1);
+    this._renderSparePartsUsedList(cfg.mode);
   }
 
-  _renderSparePartsUsedList() {
-    const list = document.getElementById('sparePartsUsedList');
+  _renderSparePartsUsedList(mode = 'new') {
+    const cfg = this._getTrackingSpareConfig(mode);
+    const list = document.getElementById(cfg.listId);
     if (!list) return;
-    if (!this.newTrackingSpares || this.newTrackingSpares.length === 0) {
-      list.innerHTML = '<div style="color:#64748b; font-size:12px; text-align:center; padding:8px 0;">No items added yet. Scan a barcode above.</div>';
-      return;
+    list.innerHTML = this._renderTrackingSparePartsItemsHTML(this[cfg.prop] || [], cfg.mode);
+  }
+
+  async _adjustTrackingSpareStock(sp, delta, qrId, notePrefix) {
+    if (!sp || !sp.itemId || !delta) return;
+    try {
+      if (sp.type === 'display') {
+        const dispItem = (this.displayStock || []).find(d => d.stockItemId === sp.itemId);
+        if (dispItem && (delta > 0 || dispItem.stock > 0)) {
+          const newStock = Math.max(0, (Number(dispItem.stock) || 0) + delta);
+          const historyEntry = { change: delta, stockAfter: newStock, date: new Date().toLocaleDateString('en-IN'), note: `${notePrefix}: ${qrId}` };
+          await fetch(`${this.API_URL}/display-stock/${dispItem.stockItemId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ stock: newStock, historyEntry })
+          });
+          dispItem.stock = newStock;
+          console.log(`✅ Updated display stock (${delta > 0 ? '+' : ''}${delta}): ${sp.partName} → ${newStock}`);
+        }
+      } else {
+        const spItem = (this.sparePartsStock || []).find(s => s.partItemId === sp.itemId);
+        if (spItem && (delta > 0 || spItem.stock > 0)) {
+          const newStock = Math.max(0, (Number(spItem.stock) || 0) + delta);
+          const historyEntry = { change: delta, stockAfter: newStock, date: new Date().toLocaleDateString('en-IN'), note: `${notePrefix}: ${qrId}` };
+          await fetch(`${this.API_URL}/spare-parts/${spItem.partItemId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ stock: newStock, historyEntry })
+          });
+          spItem.stock = newStock;
+          console.log(`✅ Updated spare stock (${delta > 0 ? '+' : ''}${delta}): ${sp.partName} → ${newStock}`);
+        }
+      }
+    } catch (spErr) {
+      console.warn(`⚠️ Failed to update stock for ${sp.partName}:`, spErr);
     }
-    list.innerHTML = this.newTrackingSpares.map((sp, i) => `
-      <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; border-radius:6px; padding:8px 12px; margin-bottom:6px;">
-        <div>
-          <span style="color:#f8fafc; font-weight:700; font-size:13px;">${this.escapeHtml(sp.partName)}</span>
-          <span style="background:${sp.type === 'display' ? '#0e4a2a' : '#1e3a5f'}; color:${sp.type === 'display' ? '#34d399' : '#38bdf8'}; font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px; margin-left:6px;">${sp.type === 'display' ? '🖥️ Display' : '🔩 Spare'}</span>
-          <span style="color:#94a3b8; font-size:11px; margin-left:6px;">ID: ${this.escapeHtml(sp.partId || '')}</span>
-          <span style="color:#34d399; font-size:11px; margin-left:6px;">Stock: ${sp.stock}</span>
-        </div>
-        <button type="button" onclick="app.removeSparePartFromTracking(${i})"
-          style="background:transparent; border:none; color:#ef4444; font-size:16px; cursor:pointer; padding:0 4px;">🗑️</button>
-      </div>
-    `).join('');
   }
 
   // Tracking Management Methods
@@ -7974,6 +8059,7 @@ class OwnerPortalApp {
         balanceAmount: Number.parseInt(balance) || Math.max(0, (Number.parseInt(amount) || 0) - (Number.parseInt(discount) || 0)) || 0,
         imsi: null,
         imei: imei || null,
+        sparePartsUsed: (this.newTrackingSpares || []).map(sp => ({ ...sp })),
         createdAt: currentDate,
         completedAt: null,
         lastUpdated: new Date().toLocaleDateString('en-IN', {
@@ -7994,41 +8080,10 @@ class OwnerPortalApp {
       // 2b. Deduct stock for each spare part / display item used
       if (this.newTrackingSpares && this.newTrackingSpares.length > 0) {
         for (const sp of this.newTrackingSpares) {
-          try {
-            if (sp.type === 'display') {
-              // Deduct from display stock
-              const dispItem = (this.displayStock || []).find(d => d.stockItemId === sp.itemId);
-              if (dispItem && dispItem.stock > 0) {
-                const newStock = dispItem.stock - 1;
-                const historyEntry = { change: -1, stockAfter: newStock, date: new Date().toLocaleDateString('en-IN'), note: `Used in service: ${qrId}` };
-                await fetch(`${this.API_URL}/display-stock/${dispItem.stockItemId}`, {
-                  method: 'PATCH',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ stock: newStock, historyEntry })
-                });
-                dispItem.stock = newStock;
-                console.log(`✅ Deducted 1 from display: ${sp.partName} → new stock: ${newStock}`);
-              }
-            } else {
-              // Deduct from spare parts stock
-              const spItem = (this.sparePartsStock || []).find(s => s.partItemId === sp.itemId);
-              if (spItem && spItem.stock > 0) {
-                const newStock = spItem.stock - 1;
-                const historyEntry = { change: -1, stockAfter: newStock, date: new Date().toLocaleDateString('en-IN'), note: `Used in service: ${qrId}` };
-                await fetch(`${this.API_URL}/spare-parts/${spItem.partItemId}`, {
-                  method: 'PATCH',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ stock: newStock, historyEntry })
-                });
-                spItem.stock = newStock;
-                console.log(`✅ Deducted 1 from spare: ${sp.partName} → new stock: ${newStock}`);
-              }
-            }
-          } catch (spErr) {
-            console.warn(`⚠️ Failed to deduct stock for ${sp.partName}:`, spErr);
-          }
+          await this._adjustTrackingSpareStock(sp, -1, qrId, 'Used in service');
         }
         this.newTrackingSpares = [];
+        this._renderSparePartsUsedList('new');
       }
 
       // 3. Clear form and render page immediately
@@ -8094,6 +8149,8 @@ class OwnerPortalApp {
   showEditTrackingModal(qrId) {
     const t = this.trackingData.find(t => t.qrId === qrId);
     if (!t) return;
+
+    this.editTrackingSpares = Array.isArray(t.sparePartsUsed) ? t.sparePartsUsed.map(sp => ({ ...sp })) : [];
 
     const existing = document.getElementById('editTrackingModal');
     if (existing) existing.remove();
@@ -8177,13 +8234,14 @@ class OwnerPortalApp {
               <label style="font-size:12px;font-weight:600;color:#374151;display:block;margin-bottom:4px;">Issue Description *</label>
               <textarea id="et_issue" class="input" rows="3" style="width:100%;color:#111;background:#f8fafc;border:1px solid #d1d5db;resize:vertical;">${t.issue || ''}</textarea>
             </div>
+            ${this._renderTrackingSparePartsSectionHTML('edit')}
           </div>
           <div style="display:flex;gap:10px;margin-top:20px;">
             <button onclick="app.saveEditTracking('${t.qrId}')"
               style="flex:1;background:#dc2626;color:#fff;border:none;border-radius:8px;padding:11px;font-size:14px;font-weight:700;cursor:pointer;">
               💾 Save Changes
             </button>
-            <button onclick="document.getElementById('editTrackingModal').remove()"
+            <button onclick="app.editTrackingSpares=[]; document.getElementById('editTrackingModal').remove()"
               style="flex:1;background:#f1f5f9;color:#374151;border:1px solid #d1d5db;border-radius:8px;padding:11px;font-size:14px;font-weight:600;cursor:pointer;">
               ✕ Cancel
             </button>
@@ -8204,6 +8262,10 @@ class OwnerPortalApp {
       return;
     }
 
+    const existingRecord = (this.trackingData || []).find(t => t.qrId === qrId);
+    const prevSpares = Array.isArray(existingRecord?.sparePartsUsed) ? existingRecord.sparePartsUsed : [];
+    const nextSpares = (this.editTrackingSpares || []).map(sp => ({ ...sp }));
+
     const paidAmt = Number(document.getElementById('et_paid')?.value) || 0;
     const updatedData = {
       customerName,
@@ -8218,7 +8280,8 @@ class OwnerPortalApp {
       balancePaidDate: document.getElementById('et_balancePaidDate')?.value?.trim() || (paidAmt > 0 ? new Date().toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''),
       estimatedDays: Number(document.getElementById('et_estimatedDays')?.value) || 0,
       qrPassword: document.getElementById('et_qrPassword')?.value?.trim(),
-      issue
+      issue,
+      sparePartsUsed: nextSpares
     };
 
     try {
@@ -8229,9 +8292,24 @@ class OwnerPortalApp {
       });
 
       if (response.ok) {
+        const prevIds = new Set(prevSpares.map(sp => sp.itemId).filter(Boolean));
+        const nextIds = new Set(nextSpares.map(sp => sp.itemId).filter(Boolean));
+
+        for (const sp of nextSpares) {
+          if (sp.itemId && !prevIds.has(sp.itemId)) {
+            await this._adjustTrackingSpareStock(sp, -1, qrId, 'Used in service (Edit)');
+          }
+        }
+        for (const sp of prevSpares) {
+          if (sp.itemId && !nextIds.has(sp.itemId)) {
+            await this._adjustTrackingSpareStock(sp, 1, qrId, 'Removed from service (Edit)');
+          }
+        }
+
         const updated = await response.json();
         const idx = this.trackingData.findIndex(t => t.qrId === qrId);
-        if (idx !== -1) this.trackingData[idx] = { ...this.trackingData[idx], ...updated };
+        if (idx !== -1) this.trackingData[idx] = { ...this.trackingData[idx], ...updated, sparePartsUsed: nextSpares };
+        this.editTrackingSpares = [];
         document.getElementById('editTrackingModal')?.remove();
         this.renderTrackingListOnly();
         alert('✅ Tracking record updated!');
@@ -9072,6 +9150,7 @@ class OwnerPortalApp {
     if (isHidden) {
       // Reset spare parts list each time form opens
       this.newTrackingSpares = [];
+      this._renderSparePartsUsedList('new');
       // Auto-generate next QR ID starting from 01518
       const nextId = this._generateNextQRId();
       const qrInput = document.getElementById('newTrackingQRId');
@@ -12168,39 +12247,244 @@ deletePurchaseRow(idx) {
   }
 
 // ── Full Product of the Shop page ────────────────────────────────────────
-renderFullProductPage() {
-  const search = (this._fullProductSearch || '').toLowerCase().trim();
-
-  // Aggregate from ALL sources — deduplicated by barcode
+_getFullProductCatalogEntries({ skipBillDisplay = true, includeProducts = false } = {}) {
   const seen = new Set();
   const rows = [];
 
-  // sourceId = the collection-specific ID used by the delete API for that source
-  const addRow = (name, barcode, source, sourceId) => {
-    const key = (barcode || '').trim().toLowerCase();
+  const addRow = (name, barcode, source, sourceId, extra = {}) => {
+    const bcClean = (barcode || '').trim();
+    const key = bcClean.toLowerCase();
     const nameClean = (name || '').trim();
     if (!nameClean) return;
     const dedupKey = key || (nameClean.toLowerCase() + '::' + source);
     if (seen.has(dedupKey)) return;
     seen.add(dedupKey);
-    rows.push({ name: nameClean, barcode: (barcode || '').trim(), source, sourceId: sourceId || '' });
+    rows.push({
+      name: nameClean,
+      barcode: bcClean,
+      source,
+      sourceId: sourceId || '',
+      category: extra.category || source,
+      cPrice: Number(extra.cPrice) || 0,
+      oPrice: Number(extra.oPrice) || 0,
+      dPrice: extra.dPrice !== undefined && extra.dPrice !== null ? String(extra.dPrice) : ''
+    });
   };
 
-  // 1. Shop Products (manually added via this page)
-  (this.shopProducts || []).forEach(p => addRow(p.productName, p.barcode, 'Manual', p.shopProductId));
+  // 1. Shop Products (manually added via Full Product of the Shop — highest priority)
+  (this.shopProducts || []).forEach(p => addRow(p.productName, p.barcode, 'Manual', p.shopProductId, { category: 'Manual' }));
   // 2. Display Stock
-  (this.displayStock || []).forEach(d => addRow(d.displayName, d.barcode || d.displayId, 'Display', d.stockItemId));
+  (this.displayStock || []).forEach(d => addRow(
+    d.displayName,
+    d.barcode || d.displayId,
+    'Display',
+    d.stockItemId,
+    { category: 'Display', cPrice: d.customerPrice || d.price, dPrice: this._getDisplayDistributorPriceRaw(d) }
+  ));
   // 3. Spare Parts
-  (this.sparePartsStock || []).forEach(s => addRow(s.partName, s.partId, 'Spare', s.partItemId));
+  (this.sparePartsStock || []).forEach(s => addRow(
+    s.partName,
+    s.partId,
+    'Spare',
+    s.partItemId,
+    { category: 'Spare Part', cPrice: s.customerPrice || s.price, oPrice: s.ownerPrice }
+  ));
   // 4. Distributor Products
-  (this.distributorProducts || []).forEach(p => addRow(p.productName, p.barcode, 'Purchase', p.distributorProductId));
+  (this.distributorProducts || []).forEach(p => addRow(
+    p.productName,
+    p.barcode,
+    'Purchase',
+    p.distributorProductId,
+    { category: 'Other', cPrice: p.customerPrice, oPrice: p.ownerPrice, dPrice: p.distributorPrice }
+  ));
   // 5. Purchase bill line items (bills are immutable history — no delete from here)
   (this.purchaseBills || []).forEach(bill => {
     (bill.items || []).forEach(item => {
-      if ((item.category || '') === 'Display') return;
-      addRow(item.productName, item.barcode, 'Bill', '');
+      if (skipBillDisplay && (item.category || '') === 'Display') return;
+      addRow(
+        item.productName,
+        item.barcode,
+        'Bill',
+        '',
+        { category: item.category || 'Other', cPrice: item.customerPrice, oPrice: item.ownerPrice, dPrice: item.distributorPrice }
+      );
     });
   });
+  // 6. Storefront Products (when requested, e.g. Sales Records)
+  if (includeProducts) {
+    (this.products || []).forEach(p => addRow(
+      p.name || p.productName,
+      p.barcode || p.sku || '',
+      'Product',
+      p.productId || p.id || '',
+      { category: p.category || 'Product', cPrice: p.price || p.customerPrice, oPrice: p.ownerPrice }
+    ));
+  }
+
+  return rows;
+}
+
+_findFullProductMatches(query, { includeProducts = false, limit = 12 } = {}) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return [];
+  const entries = this._getFullProductCatalogEntries({ skipBillDisplay: false, includeProducts });
+  const scored = [];
+  for (const item of entries) {
+    const nameL = item.name.toLowerCase();
+    const bcL = item.barcode.toLowerCase();
+    let rank = -1;
+    if (bcL && bcL === q) rank = 0;
+    else if (nameL === q) rank = 1;
+    else if (nameL.startsWith(q) || (bcL && bcL.startsWith(q))) rank = 2;
+    else if (nameL.includes(q) || (bcL && bcL.includes(q))) rank = 3;
+    if (rank !== -1) scored.push({ item, rank });
+  }
+  scored.sort((a, b) => a.rank - b.rank || a.item.name.localeCompare(b.item.name));
+  return scored.slice(0, limit).map(s => s.item);
+}
+
+_findExactFullProductByName(name, { includeProducts = false } = {}) {
+  const q = String(name || '').trim().toLowerCase();
+  if (!q) return null;
+  const entries = this._getFullProductCatalogEntries({ skipBillDisplay: false, includeProducts });
+  return entries.find(e => e.name.toLowerCase() === q && e.barcode) ||
+    entries.find(e => e.name.toLowerCase() === q) ||
+    null;
+}
+
+_renderFullProductSuggestionListHTML(matches, pickExprFn, { lightTheme = false } = {}) {
+  const srcColor = s => s === 'Manual' ? '#f59e0b' : s === 'Display' ? '#a78bfa' : s === 'Spare' ? '#34d399' : s === 'Product' ? '#f43f5e' : '#38bdf8';
+  const rowBgHover = lightTheme ? '#eff6ff' : '#0f172a';
+  const rowBgIdle = lightTheme ? '#ffffff' : 'transparent';
+  const borderCol = lightTheme ? '#e2e8f0' : '#334155';
+  const nameCol = lightTheme ? '#0f172a' : '#f8fafc';
+  return matches.map((r, i) => `
+    <div onmousedown="event.preventDefault(); ${pickExprFn(r, i)}"
+      style="padding:8px 12px; cursor:pointer; border-bottom:1px solid ${borderCol}; display:flex; align-items:center; justify-content:space-between; gap:8px; background:${rowBgIdle};"
+      onmouseover="this.style.background='${rowBgHover}'" onmouseout="this.style.background='${rowBgIdle}'">
+      <div style="min-width:0;">
+        <span style="color:${nameCol}; font-size:13px; font-weight:600;">${this.escapeHtml(r.name)}</span>
+        <span style="background:rgba(148,163,184,0.16); color:${srcColor(r.source)}; font-size:10px; font-weight:700; padding:1px 5px; border-radius:3px; margin-left:6px;">${this.escapeHtml(r.source)}</span>
+      </div>
+      ${r.barcode ? `<span style="color:#16a34a; font-size:12px; font-family:monospace; font-weight:700; white-space:nowrap;">${this.escapeHtml(r.barcode)}</span>` : ''}
+    </div>
+  `).join('');
+}
+
+_hideGlobalFullProductSuggestMenu() {
+  const menu = document.getElementById('globalFullProductSuggestMenu');
+  if (menu) menu.style.display = 'none';
+}
+
+_pickActiveFullProductSuggestion(index) {
+  const match = (this._activeFullProductMatches || [])[index];
+  const cb = this._activeFullProductSelectCallback;
+  this._hideGlobalFullProductSuggestMenu();
+  if (match && typeof cb === 'function') {
+    cb(match);
+  }
+}
+
+_showFloatingFullProductSuggestions(inputEl, onSelect, { includeProducts = false } = {}) {
+  const q = (inputEl?.value || '').trim();
+  if (!q) {
+    this._hideGlobalFullProductSuggestMenu();
+    return;
+  }
+  const matches = this._findFullProductMatches(q, { includeProducts, limit: 12 });
+  if (matches.length === 0) {
+    this._hideGlobalFullProductSuggestMenu();
+    return;
+  }
+
+  let menu = document.getElementById('globalFullProductSuggestMenu');
+  if (!menu) {
+    menu = document.createElement('div');
+    menu.id = 'globalFullProductSuggestMenu';
+    menu.style.cssText = 'display:none; position:fixed; z-index:10050; background:#1e293b; border:1.5px solid #38bdf8; border-radius:8px; max-height:240px; overflow-y:auto; box-shadow:0 12px 30px rgba(0,0,0,0.45);';
+    document.body.appendChild(menu);
+  }
+
+  this._activeFullProductMatches = matches;
+  this._activeFullProductSelectCallback = onSelect;
+  menu.innerHTML = this._renderFullProductSuggestionListHTML(matches, (_r, idx) => `app._pickActiveFullProductSuggestion(${idx})`);
+
+  const rect = inputEl.getBoundingClientRect();
+  const minW = Math.max(rect.width, 280);
+  const left = Math.min(rect.left, Math.max(8, window.innerWidth - minW - 12));
+  menu.style.left = `${left}px`;
+  menu.style.top = `${rect.bottom + 2}px`;
+  menu.style.width = `${minW}px`;
+  menu.style.display = 'block';
+}
+
+_handleNamedFieldFullProductInput(nameInput, barcodeInputId, afterBarcodeSet) {
+  const barcodeEl = document.getElementById(barcodeInputId);
+  const exact = this._findExactFullProductByName(nameInput?.value);
+  if (exact && exact.barcode && barcodeEl) {
+    const curBar = (barcodeEl.value || '').trim();
+    if (!curBar || barcodeEl.dataset.autoFromFullProduct === '1') {
+      barcodeEl.value = exact.barcode;
+      barcodeEl.dataset.autoFromFullProduct = '1';
+      if (typeof afterBarcodeSet === 'function') afterBarcodeSet(exact.barcode);
+    }
+  }
+  this._showFloatingFullProductSuggestions(nameInput, (match) => {
+    if (nameInput) nameInput.value = match.name;
+    if (barcodeEl && match.barcode) {
+      barcodeEl.value = match.barcode;
+      barcodeEl.dataset.autoFromFullProduct = '1';
+      if (typeof afterBarcodeSet === 'function') afterBarcodeSet(match.barcode);
+    }
+  });
+}
+
+_handleTableRowNameFullProductInput(nameInput, rowObj, trEl, inputSelector, afterSelectCb) {
+  const q = (nameInput?.value || '').trim();
+  if (!q) {
+    this._hideGlobalFullProductSuggestMenu();
+    return;
+  }
+  const exact = this._findExactFullProductByName(q);
+  if (exact && exact.barcode && rowObj) {
+    const curBar = (rowObj.barcode || '').trim();
+    if (!curBar || rowObj._autoFilledBarcode === curBar) {
+      rowObj.barcode = exact.barcode;
+      rowObj._autoFilledBarcode = exact.barcode;
+      const bcEl = trEl?.querySelector(`${inputSelector}[data-field="barcode"]`);
+      if (bcEl) bcEl.value = exact.barcode;
+    }
+  }
+  this._showFloatingFullProductSuggestions(nameInput, (match) => {
+    if (!rowObj) return;
+    rowObj.name = match.name;
+    if (match.barcode) {
+      rowObj.barcode = match.barcode;
+      rowObj._autoFilledBarcode = match.barcode;
+    }
+    if ((!rowObj.cPrice || Number(rowObj.cPrice) === 0) && match.cPrice > 0) {
+      rowObj.cPrice = match.cPrice;
+    }
+    if ((!rowObj.dPrice || String(rowObj.dPrice).trim() === '') && match.dPrice) {
+      rowObj.dPrice = match.dPrice;
+    }
+    if (trEl) {
+      const nameEl = trEl.querySelector(`${inputSelector}[data-field="name"]`);
+      const bcEl = trEl.querySelector(`${inputSelector}[data-field="barcode"]`);
+      const cPriceEl = trEl.querySelector(`${inputSelector}[data-field="cPrice"]`);
+      const dPriceEl = trEl.querySelector(`${inputSelector}[data-field="dPrice"]`);
+      if (nameEl) nameEl.value = rowObj.name || '';
+      if (bcEl && match.barcode) bcEl.value = rowObj.barcode || '';
+      if (cPriceEl && rowObj.cPrice !== undefined && rowObj.cPrice !== '') cPriceEl.value = rowObj.cPrice;
+      if (dPriceEl && rowObj.dPrice !== undefined && rowObj.dPrice !== '') dPriceEl.value = rowObj.dPrice;
+    }
+    if (typeof afterSelectCb === 'function') afterSelectCb(match);
+  });
+}
+
+renderFullProductPage() {
+  const search = (this._fullProductSearch || '').toLowerCase().trim();
+  const rows = this._getFullProductCatalogEntries({ skipBillDisplay: true });
 
   const filtered = rows.filter(r =>
     !search ||
@@ -12337,20 +12621,8 @@ _fullProductScanEnter() {
   const q = (this._fullProductSearch || '').trim().toLowerCase();
   if (!q) return;
 
-  let found = null;
-
-  // Search all sources by barcode (exact first) then name
-  const sources = [
-    ...(this.shopProducts || []).map(p => ({ name: p.productName, barcode: p.barcode, source: 'Manual' })),
-    ...(this.displayStock || []).map(d => ({ name: d.displayName, barcode: d.barcode || d.displayId, source: 'Display' })),
-    ...(this.sparePartsStock || []).map(s => ({ name: s.partName, barcode: s.partId, source: 'Spare' })),
-    ...(this.distributorProducts || []).map(p => ({ name: p.productName, barcode: p.barcode, source: 'Purchase' })),
-  ];
-
-  // Exact barcode match first
-  found = sources.find(s => (s.barcode || '').toLowerCase() === q);
-  // Then name contains
-  if (!found) found = sources.find(s => (s.name || '').toLowerCase().includes(q));
+  const matches = this._findFullProductMatches(q, { limit: 1 });
+  const found = matches[0] || null;
 
   this._fullProductHighlight = found || null;
   this._fullProductNotFound = found ? null : (this._fullProductSearch || '').trim();
@@ -12378,39 +12650,20 @@ _fullProductScanEnter() {
     const q = (query || '').trim().toLowerCase();
     if (!q) { dropdown.style.display = 'none'; return; }
 
-    // Collect from all sources
-    const results = [];
-    const seen = new Set();
-    const add = (name, barcode, source) => {
-      const key = (name || '').toLowerCase() + '|' + (barcode || '');
-      if (!name || seen.has(key)) return;
-      seen.add(key);
-      if (name.toLowerCase().includes(q) || (barcode || '').toLowerCase().includes(q)) {
-        results.push({ name, barcode: barcode || '', source });
-      }
-    };
-    (this.shopProducts || []).forEach(p => add(p.productName, p.barcode, 'Manual'));
-    (this.displayStock || []).forEach(d => add(d.displayName, d.barcode || d.displayId, 'Display'));
-    (this.sparePartsStock || []).forEach(s => add(s.partName, s.partId, 'Spare'));
-    (this.distributorProducts || []).forEach(p => add(p.productName, p.barcode, 'Purchase'));
-    (this.purchaseBills || []).forEach(bill => {
-      (bill.items || []).forEach(item => add(item.productName, item.barcode, 'Bill'));
-    });
+    const barcodeInput = document.getElementById('newShopProductBarcode');
+    const exact = this._findExactFullProductByName(query);
+    if (exact && exact.barcode && barcodeInput && (!barcodeInput.value.trim() || barcodeInput.dataset.autoFromFullProduct === '1')) {
+      barcodeInput.value = exact.barcode;
+      barcodeInput.dataset.autoFromFullProduct = '1';
+    }
 
+    const results = this._findFullProductMatches(q, { limit: 12 });
     if (results.length === 0) { dropdown.style.display = 'none'; return; }
 
-    const srcColor = s => s === 'Manual' ? '#f59e0b' : s === 'Display' ? '#a78bfa' : s === 'Spare' ? '#34d399' : '#38bdf8';
-    dropdown.innerHTML = results.slice(0, 12).map(r => `
-      <div onclick="app._selectShopProductSuggestion('${this.escapeHtml(r.name)}','${this.escapeHtml(r.barcode)}')"
-        style="padding:8px 12px; cursor:pointer; border-bottom:1px solid #334155; display:flex; align-items:center; justify-content:space-between;"
-        onmouseover="this.style.background='#0f172a'" onmouseout="this.style.background=''">
-        <div>
-          <span style="color:#f8fafc; font-size:13px; font-weight:600;">${this.escapeHtml(r.name)}</span>
-          <span style="background:rgba(255,255,255,0.06); color:${srcColor(r.source)}; font-size:10px; font-weight:700; padding:1px 5px; border-radius:3px; margin-left:6px;">${r.source}</span>
-        </div>
-        ${r.barcode ? `<span style="color:#4ade80; font-size:12px; font-family:monospace;">${this.escapeHtml(r.barcode)}</span>` : ''}
-      </div>
-    `).join('');
+    dropdown.innerHTML = this._renderFullProductSuggestionListHTML(
+      results,
+      r => `app._selectShopProductSuggestion('${this._escapeJsAttr(r.name)}','${this._escapeJsAttr(r.barcode)}')`
+    );
     dropdown.style.display = 'block';
 
     if (!this._shopProductDropdownListener) {
@@ -12430,7 +12683,10 @@ _fullProductScanEnter() {
     const nameInput = document.getElementById('newShopProductName');
     const barcodeInput = document.getElementById('newShopProductBarcode');
     if (nameInput) nameInput.value = name;
-    if (barcodeInput && barcode) barcodeInput.value = barcode;
+    if (barcodeInput && barcode) {
+      barcodeInput.value = barcode;
+      barcodeInput.dataset.autoFromFullProduct = '1';
+    }
     const dd = document.getElementById('shopProductSuggestionsDropdown');
     if (dd) dd.style.display = 'none';
   }
@@ -12509,7 +12765,7 @@ renderOwnerProductsPage() {
       const qty = Number(item.quantity) || 0;
       const rawQty = Number(item.inputQty) > 0 ? Number(item.inputQty) : qty;
       const emptyQty = Number(item.emptyQty) || 0;
-      const tally = qty > 0 && emptyQty > 0 ? qty * emptyQty : qty;
+      const tally = Number(item.inputQty) > 0 ? qty : (qty > 0 && emptyQty > 0 ? Math.round(qty * emptyQty) : qty);
       const cPrice = Number(item.customerPrice) || 0;
       const bc = (item.barcode || '').trim();
       allItems.push({
@@ -12716,7 +12972,10 @@ exportOwnerProductsPDF() {
   (this.purchaseBills || []).forEach(bill => {
     (bill.items || []).forEach(item => {
       if ((item.category || 'Other') === 'Display') return;
-      const qty = Number(item.quantity) || 0;
+      const qtyStored = Number(item.quantity) || 0;
+      const rawQty = Number(item.inputQty) > 0 ? Number(item.inputQty) : qtyStored;
+      const emptyQty = Number(item.emptyQty) || 0;
+      const tally = Number(item.inputQty) > 0 ? qtyStored : (qtyStored > 0 && emptyQty > 0 ? Math.round(qtyStored * emptyQty) : qtyStored);
       const cPrice = Number(item.customerPrice) || 0;
       const oPrice = Number(item.ownerPrice) || 0;
       allItems.push({
@@ -12726,34 +12985,39 @@ exportOwnerProductsPDF() {
         productName: item.productName || '-',
         barcode: (item.barcode || '').trim() || '-',
         category: item.category || 'Other',
-        quantity: qty,
-        distributorPrice: item.distributorPrice != null ? '₹' + Number(item.distributorPrice).toLocaleString('en-IN') : '-',
+        quantity: rawQty,
+        emptyQty: emptyQty,
+        tally: tally,
+        distributorPrice: this.formatDistributorPrice(item.distributorPrice),
         ownerPrice: oPrice,
         customerPrice: cPrice,
-        itemTotal: qty * cPrice
+        itemTotal: tally * cPrice
       });
     });
   });
 
   const grandTotal = allItems.reduce((s, i) => s + i.itemTotal, 0);
   const totalQty = allItems.reduce((s, i) => s + i.quantity, 0);
-  const totalOwnerValue = allItems.reduce((s, i) => s + (i.ownerPrice * i.quantity), 0);
+  const totalTally = allItems.reduce((s, i) => s + i.tally, 0);
+  const totalOwnerValue = allItems.reduce((s, i) => s + (i.ownerPrice * i.tally), 0);
 
   const win = window.open('', '_blank', 'width=1200,height=800');
   const rows = allItems.map((item, i) => `
       <tr style="background:${i % 2 === 0 ? '#fff' : '#f9fafb'}">
         <td style="text-align:center;">${i + 1}</td>
-        <td><strong>${item.productName}</strong></td>
-        <td style="font-family:monospace;font-size:11px;color:#2563eb;">${item.barcode}</td>
-        <td><span style="background:${item.category === 'Display' ? '#ede9fe' : '#f1f5f9'};color:${item.category === 'Display' ? '#5b21b6' : '#475569'};padding:2px 7px;border-radius:4px;font-size:11px;font-weight:700;">${item.category}</span></td>
+        <td><strong>${this.escapeHtml(item.productName)}</strong></td>
+        <td style="font-family:monospace;font-size:11px;color:#2563eb;">${this.escapeHtml(item.barcode)}</td>
+        <td><span style="background:${item.category === 'Display' ? '#ede9fe' : '#f1f5f9'};color:${item.category === 'Display' ? '#5b21b6' : '#475569'};padding:2px 7px;border-radius:4px;font-size:11px;font-weight:700;">${this.escapeHtml(item.category)}</span></td>
         <td style="text-align:center;font-weight:700;">${item.quantity}</td>
+        <td style="text-align:center;color:#0284c7;font-weight:700;">${item.emptyQty > 0 ? item.emptyQty : '—'}</td>
+        <td style="text-align:center;color:#0e7490;font-weight:800;">${item.tally}</td>
         <td style="color:#6b7280;">${item.distributorPrice}</td>
         <td style="color:#d97706;font-weight:700;">${item.ownerPrice ? '₹' + item.ownerPrice.toLocaleString('en-IN') : '-'}</td>
         <td style="color:#059669;font-weight:700;">₹${item.customerPrice.toLocaleString('en-IN')}</td>
         <td style="color:#0f172a;font-weight:800;">₹${item.itemTotal.toLocaleString('en-IN')}</td>
-        <td style="color:#334155;">${item.distributorName}</td>
-        <td style="font-family:monospace;font-size:11px;color:#2563eb;">${item.billNumber}</td>
-        <td style="color:#64748b;font-size:12px;">${item.purchaseDate}</td>
+        <td style="color:#334155;">${this.escapeHtml(item.distributorName)}</td>
+        <td style="font-family:monospace;font-size:11px;color:#2563eb;">${this.escapeHtml(item.billNumber)}</td>
+        <td style="color:#64748b;font-size:12px;">${this.escapeHtml(item.purchaseDate)}</td>
       </tr>`).join('');
 
   win.document.write(`<!DOCTYPE html><html><head><title>Owner Products Report</title>
@@ -12769,17 +13033,18 @@ exportOwnerProductsPDF() {
       @media print{button{display:none;}body{padding:8px;}table{font-size:10px;}}
     </style></head><body>
     <h2>📋 MANJULA MOBILE WORLD — Owner Products Report</h2>
-    <p style="color:#6b7280;font-size:12px;">Generated: ${new Date().toLocaleString('en-IN')} &nbsp;|&nbsp; Total Items: ${allItems.length} &nbsp;|&nbsp; Total Qty: ${totalQty}</p>
+    <p style="color:#6b7280;font-size:12px;">Generated: ${new Date().toLocaleString('en-IN')} &nbsp;|&nbsp; Total Items: ${allItems.length} &nbsp;|&nbsp; Total Qty: ${totalQty} &nbsp;|&nbsp; Total Tally: ${totalTally}</p>
     <div class="summary">
       <span class="badge" style="background:#dbeafe;color:#1e40af;">📦 Total Entries: ${allItems.length}</span>
       <span class="badge" style="background:#dcfce7;color:#166534;">🔢 Total Qty: ${totalQty}</span>
+      <span class="badge" style="background:#cffafe;color:#155e75;">🧮 Total Tally: ${totalTally}</span>
       <span class="badge" style="background:#fef3c7;color:#b45309;">💰 Owner Cost Value: ₹${totalOwnerValue.toLocaleString('en-IN')}</span>
       <span class="badge" style="background:#f0fdf4;color:#065f46;">💵 Customer Total Value: ₹${grandTotal.toLocaleString('en-IN')}</span>
     </div>
     <table>
       <thead><tr>
         <th>#</th><th>Product Name</th><th>Barcode</th><th>Category</th>
-        <th>Qty</th><th>Dist. Price</th><th>Owner Price</th>
+        <th>Qty</th><th>Empty</th><th>Tally</th><th>Dist. Price</th><th>Owner Price</th>
         <th>Cust. Price</th><th>Item Total</th>
         <th>Distributor</th><th>Bill #</th><th>Date</th>
       </tr></thead>
@@ -12788,6 +13053,8 @@ exportOwnerProductsPDF() {
         <tr>
           <td colspan="4">GRAND TOTAL (${allItems.length} items)</td>
           <td>${totalQty}</td>
+          <td>—</td>
+          <td>${totalTally}</td>
           <td></td>
           <td>₹${totalOwnerValue.toLocaleString('en-IN')}</td>
           <td></td>
@@ -13182,18 +13449,28 @@ initEditPurchaseForm() {
   this.editPurchaseDate = bill.purchaseDate;
   this.editPurchaseInvoiceNo = bill.invoiceNumber || '';
   this.editPurchaseRows = bill.items.map((it, idx) => {
-    const qty = parseInt(it.quantity) || 0;
+    const storedQty = parseInt(it.quantity) || 0;
+    const rawQty = (it.inputQty !== undefined && it.inputQty !== null && Number(it.inputQty) > 0)
+      ? parseInt(it.inputQty)
+      : storedQty;
+    const emptyVal = (it.emptyQty !== undefined && it.emptyQty !== null && it.emptyQty !== '' && Number(it.emptyQty) > 0)
+      ? String(it.emptyQty)
+      : '';
     const cPrice = parseFloat(it.customerPrice) || 0;
-    return {
+    const rowObj = {
       id: Date.now() + idx,
       name: it.productName,
       barcode: it.barcode || '',
-      qty: qty,
+      qty: rawQty,
+      emptyQty: emptyVal,
       dPrice: it.distributorPrice !== undefined && it.distributorPrice !== null ? it.distributorPrice : '',
       oPrice: it.ownerPrice || 0,
       cPrice: cPrice,
-      itemTotal: qty * cPrice
+      itemTotal: 0
     };
+    const effectiveQty = Number(it.inputQty) > 0 ? this.getPurchaseRowEffectiveQty(rowObj) : storedQty;
+    rowObj.itemTotal = effectiveQty * cPrice;
+    return rowObj;
   });
 }
 
@@ -13214,16 +13491,21 @@ renderEditDistributorPurchasePage() {
 
   let editValidCount = 0;
   let editTotalQty = 0;
+  let editTotalTally = 0;
   let editGrandTotal = 0;
   (this.editPurchaseRows || []).forEach(r => {
-    const qty = parseInt(r.qty) || 0;
+    const rawQty = parseInt(r.qty) || 0;
+    const effectiveQty = this.getPurchaseRowEffectiveQty(r);
     const cPrice = parseFloat(r.cPrice) || 0;
-    r.itemTotal = qty * cPrice;
-    if (r.name && r.name.trim() !== '' && qty > 0) {
-      editValidCount++;
-      editTotalQty += qty;
-      editGrandTotal += r.itemTotal;
+    r.itemTotal = effectiveQty * cPrice;
+    if (rawQty > 0) {
+      editTotalQty += rawQty;
+      editTotalTally += effectiveQty;
     }
+    if (r.name && r.name.trim() !== '' && effectiveQty > 0) {
+      editValidCount++;
+    }
+    editGrandTotal += r.itemTotal;
   });
 
   return `
@@ -13295,9 +13577,10 @@ renderEditDistributorPurchasePage() {
               </table>
             </div>
             <div style="background: #f8fafc; border-top: 2px solid #cbd5e1; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
-              <div style="display: flex; gap: 24px; color: #334155; font-size: 14px;">
+              <div style="display: flex; gap: 24px; color: #334155; font-size: 14px; flex-wrap: wrap;">
                 <span>Total Items: <strong id="editPurchaseTotalProducts" style="color: #d97706; font-size: 16px;">${editValidCount}</strong></span>
-                <span>Total Quantity: <strong id="editPurchaseTotalQuantity" style="color: #059669; font-size: 16px;">${editTotalQty}</strong></span>
+                <span>Total Qty: <strong id="editPurchaseTotalQuantity" style="color: #059669; font-size: 16px;">${editTotalQty}</strong></span>
+                <span>Total Tally: <strong id="editPurchaseTotalTally" style="color: #0e7490; font-size: 17px;">${editTotalTally.toLocaleString('en-IN')}</strong></span>
               </div>
               <div style="font-size: 18px; font-weight: 800; color: #059669;">
                 Grand Total: <span id="editPurchaseGrandTotal" style="font-size: 22px;">₹${editGrandTotal.toLocaleString('en-IN')}</span>
@@ -13318,11 +13601,15 @@ renderEditDistributorPurchasePage() {
 }
 
 renderEditPurchaseDraftTableRows() {
-  return (this.editPurchaseRows || []).map((row, idx) => `
+  return (this.editPurchaseRows || []).map((row, idx) => {
+    const rawQty = parseInt(row.qty) || 0;
+    const effectiveQty = this.getPurchaseRowEffectiveQty(row);
+    const tallyDisplay = rawQty > 0 ? effectiveQty : '—';
+    return `
       <tr style="border-bottom: 1px solid #f1f5f9;">
         <td style="padding: 10px 14px; text-align: center; color: #64748b; font-weight: 600;">${idx + 1}</td>
         <td style="padding: 8px 10px;">
-          <input type="text" class="edit-pur-row-input" data-index="${idx}" data-field="name" value="${this.escapeHtml(row.name || '')}" placeholder="Product Name"
+          <input type="text" class="edit-pur-row-input" data-index="${idx}" data-field="name" value="${this.escapeHtml(row.name || '')}" placeholder="Product Name" autocomplete="off"
             style="width: 100%; padding: 8px 12px; background: #ffffff; border: 1px solid #cbd5e1; color: #0f172a; border-radius: 6px; font-size: 14px;">
         </td>
         <td style="padding: 8px 10px;">
@@ -13334,11 +13621,11 @@ renderEditPurchaseDraftTableRows() {
             style="width: 100%; padding: 8px 12px; background: #ffffff; border: 1px solid #cbd5e1; color: #0f172a; border-radius: 6px; font-size: 14px; text-align: center; font-weight: 600;">
         </td>
         <td style="padding: 8px 10px;">
-          <input type="number" min="0" step="any" class="edit-pur-row-input" data-index="${idx}" data-field="emptyQty" value="${row.emptyQty !== undefined && row.emptyQty !== null ? row.emptyQty : ''}" placeholder="Empty"
+          <input type="number" min="0" step="any" class="edit-pur-row-input" data-index="${idx}" data-field="emptyQty" value="${row.emptyQty !== undefined && row.emptyQty !== null ? this.escapeHtml(String(row.emptyQty)) : ''}" placeholder="Empty"
             style="width: 100%; padding: 8px 12px; background: #f0f9ff; border: 1px solid #bae6fd; color: #0284c7; border-radius: 6px; font-size: 14px; text-align: center; font-weight: 700;">
         </td>
         <td style="padding: 8px 10px; text-align:center; font-weight:800; color:#0e7490;">
-          ${(() => { const q = parseInt(row.qty)||0; const e = parseFloat(row.emptyQty)||0; return q>0&&e>0 ? Math.round(q*e) : (q||'—'); })()}
+          <span id="editRowTally_${idx}" style="display:inline-block; min-width:36px; padding:5px 8px; background:rgba(14,116,144,0.1); border:1px solid rgba(14,116,144,0.3); border-radius:6px;">${tallyDisplay}</span>
         </td>
         <td style="padding: 8px 10px;">
           <input type="text" class="edit-pur-row-input" data-index="${idx}" data-field="dPrice" value="${this.escapeHtml(row.dPrice !== undefined && row.dPrice !== null ? String(row.dPrice) : '')}" placeholder="Dist. Price (No./Code)"
@@ -13359,7 +13646,8 @@ renderEditPurchaseDraftTableRows() {
           <button data-action="delete-edit-purchase-row" data-index="${idx}" style="background: transparent; border: none; color: #ef4444; cursor: pointer; font-size: 16px;">🗑️</button>
         </td>
       </tr>
-    `).join('');
+    `;
+  }).join('');
 }
 
 addEditPurchaseRow() {
@@ -13369,7 +13657,8 @@ addEditPurchaseRow() {
     name: '',
     barcode: '',
     qty: 1,
-    dPrice: 0,
+    emptyQty: '',
+    dPrice: '',
     oPrice: 0,
     cPrice: 0,
     itemTotal: 0
@@ -13388,15 +13677,36 @@ handleEditPurchaseRowInput(target) {
   const field = target.dataset.field;
   if (isNaN(idx) || !this.editPurchaseRows[idx]) return;
 
-  this.editPurchaseRows[idx][field] = target.value;
+  const rowObj = this.editPurchaseRows[idx];
+  rowObj[field] = target.value;
+  if (field === 'barcode') {
+    delete rowObj._autoFilledBarcode;
+  }
+  if (field === 'name') {
+    const tr = target.closest('tr');
+    this._handleTableRowNameFullProductInput(target, rowObj, tr, '.edit-pur-row-input', () => {
+      const effAfter = this.getPurchaseRowEffectiveQty(rowObj);
+      const cPriceAfter = parseFloat(rowObj.cPrice) || 0;
+      rowObj.itemTotal = effAfter * cPriceAfter;
+      const totalSpanAfter = document.getElementById(`editItemTotal_${idx}`);
+      if (totalSpanAfter) totalSpanAfter.textContent = `₹${rowObj.itemTotal.toLocaleString('en-IN')}`;
+      this.updateEditPurchaseSummaryDOM();
+    });
+  }
 
-  const qty = parseInt(this.editPurchaseRows[idx].qty) || 0;
-  const cPrice = parseFloat(this.editPurchaseRows[idx].cPrice) || 0;
-  this.editPurchaseRows[idx].itemTotal = qty * cPrice;
+  const rawQty = parseInt(rowObj.qty) || 0;
+  const effectiveQty = this.getPurchaseRowEffectiveQty(rowObj);
+  const cPrice = parseFloat(rowObj.cPrice) || 0;
+  rowObj.itemTotal = effectiveQty * cPrice;
+
+  const tallyEl = document.getElementById(`editRowTally_${idx}`);
+  if (tallyEl) {
+    tallyEl.textContent = rawQty > 0 ? String(effectiveQty) : '—';
+  }
 
   const totalSpan = document.getElementById(`editItemTotal_${idx}`);
   if (totalSpan) {
-    totalSpan.textContent = `₹${this.editPurchaseRows[idx].itemTotal.toLocaleString('en-IN')}`;
+    totalSpan.textContent = `₹${rowObj.itemTotal.toLocaleString('en-IN')}`;
   }
   this.updateEditPurchaseSummaryDOM();
 }
@@ -13404,21 +13714,28 @@ handleEditPurchaseRowInput(target) {
 updateEditPurchaseSummaryDOM() {
   let validCount = 0;
   let totalQty = 0;
+  let totalTally = 0;
   let grandTotal = 0;
   (this.editPurchaseRows || []).forEach(row => {
-    const qty = parseInt(row.qty) || 0;
+    const rawQty = parseInt(row.qty) || 0;
+    const effectiveQty = this.getPurchaseRowEffectiveQty(row);
     const cPrice = parseFloat(row.cPrice) || 0;
-    if (row.name && row.name.trim() !== '' && qty > 0) {
-      validCount++;
-      totalQty += qty;
-      grandTotal += (qty * cPrice);
+    if (rawQty > 0) {
+      totalQty += rawQty;
+      totalTally += effectiveQty;
     }
+    if (row.name && row.name.trim() !== '' && effectiveQty > 0) {
+      validCount++;
+    }
+    grandTotal += (effectiveQty * cPrice);
   });
   const prodEl = document.getElementById('editPurchaseTotalProducts');
   const qtyEl = document.getElementById('editPurchaseTotalQuantity');
+  const tallyEl = document.getElementById('editPurchaseTotalTally');
   const grandEl = document.getElementById('editPurchaseGrandTotal');
   if (prodEl) prodEl.textContent = validCount;
   if (qtyEl) qtyEl.textContent = totalQty;
+  if (tallyEl) tallyEl.textContent = totalTally.toLocaleString('en-IN');
   if (grandEl) grandEl.textContent = `₹${grandTotal.toLocaleString('en-IN')}`;
 }
 
@@ -13431,22 +13748,27 @@ updateEditPurchaseSummaryDOM() {
   const items = [];
   for (const r of this.editPurchaseRows) {
     const productName = (r.name || '').trim();
-    const qty = parseInt(r.qty);
+    const rawQty = parseInt(r.qty);
+    const emptyRaw = r.emptyQty !== undefined && r.emptyQty !== null ? String(r.emptyQty).trim() : '';
+    const emptyQty = emptyRaw !== '' && !isNaN(Number(emptyRaw)) ? Number(emptyRaw) : null;
+    const effectiveQty = this.getPurchaseRowEffectiveQty(r);
     const distributorPrice = (r.dPrice !== undefined && r.dPrice !== null) ? String(r.dPrice).trim() : '';
     const distNum = distributorPrice !== '' && /^-?\d+(\.\d+)?$/.test(distributorPrice) ? Number(distributorPrice) : 0;
     const cPrice = parseFloat(r.cPrice) || 0;
-    if (!productName || isNaN(qty) || qty <= 0 || distNum < 0) {
+    if (!productName || isNaN(rawQty) || rawQty <= 0 || effectiveQty <= 0 || distNum < 0) {
       alert('Please fill out Product Name and Qty (>0) for all rows, without negative prices.');
       return;
     }
     items.push({
       productName,
       barcode: (r.barcode || '').trim(),
-      quantity: qty,
+      quantity: effectiveQty,
+      inputQty: rawQty,
+      emptyQty,
       distributorPrice,
       ownerPrice: parseFloat(r.oPrice) || 0,
       customerPrice: cPrice,
-      itemTotal: qty * cPrice
+      itemTotal: effectiveQty * cPrice
     });
   }
 
@@ -14454,12 +14776,14 @@ downloadPurchaseBillPdf() {
     doc.setFontSize(10);
     doc.setFillColor(240, 240, 240);
     doc.rect(14, y - 6, 182, 8, 'F');
-    doc.text("#", 16, y);
-    doc.text("Product Name", 28, y);
-    doc.text("Barcode", 90, y);
-    doc.text("Qty", 125, y);
-    doc.text("Price", 145, y);
-    doc.text("Total", 175, y);
+    doc.text("#", 14, y);
+    doc.text("Product Name", 22, y);
+    doc.text("Barcode", 74, y);
+    doc.text("Qty", 108, y);
+    doc.text("Empty", 122, y);
+    doc.text("Tally", 138, y);
+    doc.text("Price", 154, y);
+    doc.text("Total", 176, y);
 
     y += 8;
     let pdfGrandTotal = 0;
@@ -14469,17 +14793,21 @@ downloadPurchaseBillPdf() {
         y = 20;
       }
       const cPrice = Number(item.customerPrice) || 0;
-      const qty = Number(item.quantity) || 0;
-      const lineTotal = qty * cPrice;
+      const tallyQty = Number(item.quantity) || 0;
+      const rawQty = Number(item.inputQty) > 0 ? Number(item.inputQty) : tallyQty;
+      const emptyDisplay = item.emptyQty !== null && item.emptyQty !== undefined && Number(item.emptyQty) > 0 ? String(item.emptyQty) : '-';
+      const lineTotal = tallyQty * cPrice;
       pdfGrandTotal += lineTotal;
       const dRaw = item.distributorPrice !== undefined && item.distributorPrice !== null ? String(item.distributorPrice).trim() : '';
       const dDisplay = !dRaw ? '-' : (/^-?\d+(\.\d+)?$/.test(dRaw) && !/^0\d/.test(dRaw) ? `Rs.${dRaw}` : dRaw);
-      doc.text(String(idx + 1), 16, y);
-      doc.text(String(item.productName || '').substring(0, 30), 28, y);
-      doc.text(String(item.barcode || '-'), 90, y);
-      doc.text(String(qty), 125, y);
-      doc.text(dDisplay, 145, y);
-      doc.text(`Rs.${lineTotal}`, 175, y);
+      doc.text(String(idx + 1), 14, y);
+      doc.text(String(item.productName || '').substring(0, 22), 22, y);
+      doc.text(String(item.barcode || '-').substring(0, 14), 74, y);
+      doc.text(String(rawQty), 108, y);
+      doc.text(emptyDisplay, 122, y);
+      doc.text(String(tallyQty), 138, y);
+      doc.text(dDisplay, 154, y);
+      doc.text(`Rs.${lineTotal}`, 176, y);
       y += 7;
     });
 
@@ -14487,7 +14815,7 @@ downloadPurchaseBillPdf() {
     y += 10;
     doc.setFontSize(12);
     doc.text(`Total Products: ${bill.totalProducts}`, 14, y);
-    doc.text(`Total Quantity: ${bill.totalQuantity}`, 70, y);
+    doc.text(`Total Tally: ${bill.totalQuantity}`, 70, y);
     doc.text(`Grand Total: Rs.${pdfGrandTotal}`, 140, y);
 
     doc.save(`Purchase-Bill-${bill.billNumber}.pdf`);
