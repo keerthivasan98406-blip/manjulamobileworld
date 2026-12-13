@@ -3847,7 +3847,7 @@ class OwnerPortalApp {
         )
       : [...sortedList]; // when no search, use sorted order
 
-    const lowStock = filtered.filter(d => d && (Number(d.stock) || 0) === 1);
+    const lowStock = filtered.filter(d => d && this._getInventoryLiveQty(d) === 1);
 
     return `
       <div style="min-height:100vh; background-color:#f8fafc; color:#0f172a; padding-top:96px; padding-bottom:80px;">
@@ -3982,12 +3982,13 @@ class OwnerPortalApp {
                   <tbody class="stock-table-body">
                     ${filtered.map((item, idx) => {
       const stock = Number(item.stock) || 0;
+      const liveQty = this._getInventoryLiveQty(item);
       const distRaw = this._getDisplayDistributorPriceRaw(item);
       const distNumeric = this._getDisplayNumericCost(item);
       const customerPrice = Number(item.customerPrice || item.price) || 0;
       const barVal = barcodeMap.get(item.stockItemId || item._id) || (item.barcode || '').trim() || ('MMW' + String(idx + 1).padStart(3, '0'));
-      const stockColor = stock === 0 ? '#dc2626' : stock <= 1 ? '#dc2626' : stock <= 3 ? '#d97706' : '#16a34a';
-      const stockBg = stock === 0 ? '#fef2f2' : stock <= 1 ? '#fef2f2' : stock <= 3 ? '#fffbeb' : '#f0fdf4';
+      const stockColor = liveQty === 0 ? '#dc2626' : liveQty <= 1 ? '#dc2626' : liveQty <= 3 ? '#d97706' : '#16a34a';
+      const stockBg = liveQty === 0 ? '#fef2f2' : liveQty <= 1 ? '#fef2f2' : liveQty <= 3 ? '#fffbeb' : '#f0fdf4';
       const rowBg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
       const bcCanvasId = `bc_disp_${(item.stockItemId || item._id || idx).toString().replace(/[^a-zA-Z0-9]/g, '_')}`;
 
@@ -4010,8 +4011,8 @@ class OwnerPortalApp {
                           <td style="padding:10px 14px; color:#64748b; font-weight:600; border-right:1px solid #e2e8f0; text-align:center;">${idx + 1}</td>
                           <td style="padding:10px 14px; font-weight:700; color:#0f172a; border-right:1px solid #e2e8f0;">
                             ${this.escapeHtml(item.displayName)}
-                            ${stock <= 1 && stock > 0 ? `<span style="margin-top:2px; background:#fef2f2; color:#dc2626; font-size:10px; font-weight:800; padding:1px 6px; border-radius:4px; border:1px solid #fca5a5; display:inline-block;">⚠️ LAST 1</span>` : ''}
-                            ${stock === 0 ? `<span style="margin-top:2px; background:#fef2f2; color:#dc2626; font-size:10px; font-weight:800; padding:1px 6px; border-radius:4px; border:1px solid #fca5a5; display:inline-block;">❌ OUT OF STOCK</span>` : ''}
+                            ${liveQty <= 1 && liveQty > 0 ? `<span style="margin-top:2px; background:#fef2f2; color:#dc2626; font-size:10px; font-weight:800; padding:1px 6px; border-radius:4px; border:1px solid #fca5a5; display:inline-block;">⚠️ LAST 1</span>` : ''}
+                            ${liveQty === 0 ? `<span style="margin-top:2px; background:#fef2f2; color:#dc2626; font-size:10px; font-weight:800; padding:1px 6px; border-radius:4px; border:1px solid #fca5a5; display:inline-block;">❌ OUT OF STOCK</span>` : ''}
                           </td>
                           <td style="padding:8px 10px; text-align:center; border-right:1px solid #e2e8f0;">
                             <div style="display:inline-flex; flex-direction:column; align-items:center; gap:4px;">
@@ -4044,7 +4045,7 @@ class OwnerPortalApp {
                           </td>
                           <td style="padding:10px 14px; text-align:center; border-right:1px solid #e2e8f0;">
                             <span style="display:inline-block; background:${stockBg}; color:${stockColor}; font-weight:800; font-size:14px; padding:3px 10px; border-radius:6px; border:1px solid ${stockColor}40;">
-                              ${this._calcLiveQtyDisplay(item.inputQty, item.emptyQty, stock)}
+                              ${liveQty}
                             </span>
                           </td>
                           <td style="padding:10px 14px; text-align:center; font-weight:700; color:#0284c7; border-right:1px solid #e2e8f0;">
@@ -4064,7 +4065,7 @@ class OwnerPortalApp {
                                 ▲ In
                               </button>
                               <button onclick="app.adjustStock('${item.stockItemId}', -1)"
-                                style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:5px 10px; font-size:11px; font-weight:700; cursor:pointer; ${stock === 0 ? 'opacity:0.45;cursor:not-allowed;' : ''}">
+                                style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:5px 10px; font-size:11px; font-weight:700; cursor:pointer; ${liveQty === 0 ? 'opacity:0.45;cursor:not-allowed;' : ''}">
                                 ▼ Out
                               </button>
                             </div>
@@ -4105,7 +4106,7 @@ class OwnerPortalApp {
         : `<span style="color:#94a3b8; font-family:monospace;">••••</span>`}
                       </td>
                       <td style="padding:12px 16px; text-align:center; font-size:15px; font-weight:900; color:#86efac; border-right:1px solid #334155;">
-                        ${Number(filtered.reduce((s, d) => s + this._calcLiveQtyDisplay(d.inputQty, d.emptyQty, d.stock), 0).toFixed(3))} units
+                        ${filtered.reduce((s, d) => s + this._getInventoryLiveQty(d), 0)} units
                       </td>
                       <td style="padding:12px 16px; text-align:center; font-size:13px; color:#38bdf8; border-right:1px solid #334155;">
                         ${this.stockTotalValueUnlocked
@@ -4669,11 +4670,14 @@ class OwnerPortalApp {
     if (!item) return;
 
     const change = direction * qty;
-    const newStock = Math.max(0, (Number(item.stock) || 0) + change);
+    const curQty = this._getInventoryLiveQty(item);
+    const hasEmpty = Number(item.emptyQty) > 0;
+    const newQty = Math.max(0, curQty + change);
+    const newStock = hasEmpty ? (Number(item.stock) || 0) : newQty;
 
     const historyEntry = {
       change,
-      stockAfter: newStock,
+      stockAfter: newQty,
       date: new Date().toLocaleDateString('en-IN')
     };
 
@@ -4681,15 +4685,15 @@ class OwnerPortalApp {
       const response = await fetch(`${this.API_URL}/display-stock/${stockItemId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ stock: newStock, historyEntry })
+        body: JSON.stringify({ delta: change, inputQty: newQty, stock: newStock, historyEntry })
       });
       if (response.ok) {
         const updated = await response.json();
         const idx = this.displayStock.findIndex(d => d.stockItemId === stockItemId);
         if (idx !== -1) this.displayStock[idx] = updated;
 
-        // Show low stock warning modal with PDF option when stock reaches 1
-        if (updated.stock === 1) {
+        // Show low stock warning modal with PDF option when Qty reaches 1
+        if (this._getInventoryLiveQty(updated) === 1) {
           this.showLowStockAlert(updated);
         }
 
@@ -4732,7 +4736,7 @@ class OwnerPortalApp {
   }
 
   downloadLowStockAlertPDF() {
-    const lowItems = (this.displayStock || []).filter(d => Number(d.stock) === 1);
+    const lowItems = (this.displayStock || []).filter(d => this._getInventoryLiveQty(d) === 1);
     if (lowItems.length === 0) return;
 
     const win = window.open('', '_blank', 'width=700,height=500');
@@ -7770,7 +7774,7 @@ class OwnerPortalApp {
 
   _getPendingTrackingSpareStock(itemId, type, mode = 'new', partCode = '') {
     const liveItem = this._getLiveTrackingSpareItem({ itemId, type, partId: partCode });
-    const liveStock = liveItem ? (Number(liveItem.stock) || 0) : 0;
+    const liveStock = this._getInventoryLiveQty(liveItem);
     const cfg = this._getTrackingSpareConfig(mode);
     const curList = this[cfg.prop] || [];
     const curSelected = curList.some(sp => sp.itemId === itemId) ? 1 : 0;
@@ -8054,13 +8058,15 @@ class OwnerPortalApp {
     try {
       const targetItem = this._getLiveTrackingSpareItem(sp);
       if (!targetItem) return;
-      const curStock = Number(targetItem.stock) || 0;
-      if (delta < 0 && curStock <= 0) return;
+      const curQty = this._getInventoryLiveQty(targetItem);
+      if (delta < 0 && curQty <= 0) return;
 
-      const newStock = Math.max(0, curStock + delta);
+      const hasEmpty = Number(targetItem.emptyQty) > 0;
+      const nextQty = Math.max(0, curQty + delta);
+      const nextStock = hasEmpty ? (Number(targetItem.stock) || 0) : nextQty;
       const historyEntry = {
         change: delta,
-        stockAfter: newStock,
+        stockAfter: nextQty,
         date: new Date().toLocaleDateString('en-IN'),
         note: `${notePrefix}: ${qrId}`
       };
@@ -8072,7 +8078,7 @@ class OwnerPortalApp {
       const res = await fetch(url, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ stock: newStock, historyEntry })
+        body: JSON.stringify({ delta, inputQty: nextQty, stock: nextStock, historyEntry })
       });
       if (!res.ok) {
         console.warn(`⚠️ Stock PATCH returned HTTP ${res.status} for ${sp.partName}`);
@@ -8082,9 +8088,10 @@ class OwnerPortalApp {
       if (updated && typeof updated === 'object') {
         Object.assign(targetItem, updated);
       } else {
-        targetItem.stock = newStock;
+        targetItem.inputQty = nextQty;
+        targetItem.stock = nextStock;
       }
-      console.log(`✅ Updated ${sp.type === 'display' ? 'display' : 'spare'} stock (${delta > 0 ? '+' : ''}${delta}): ${sp.partName} → ${targetItem.stock}`);
+      console.log(`✅ Updated ${sp.type === 'display' ? 'display' : 'spare'} Qty (${delta > 0 ? '+' : ''}${delta}): ${sp.partName} → ${this._getInventoryLiveQty(targetItem)} (Tally: ${targetItem.stock})`);
     } catch (spErr) {
       console.warn(`⚠️ Failed to update stock for ${sp.partName}:`, spErr);
     }
@@ -9871,7 +9878,7 @@ class OwnerPortalApp {
       });
     }
 
-    const lowStock = filtered.filter(d => (Number(d.stock) || 0) === 1);
+    const lowStock = filtered.filter(d => this._getInventoryLiveQty(d) === 1);
     return `
       <div style="min-height:100vh; background-color:#f13e74fb; padding-top:96px; padding-bottom:80px;">
         <div class="container">
@@ -9989,11 +9996,12 @@ class OwnerPortalApp {
                   <tbody>
                     ${filtered.map((item, idx) => {
       const stock = Number(item.stock) || 0;
+      const liveQty = this._getInventoryLiveQty(item);
       const ownerPrice = Number(item.ownerPrice) || 0;
       const customerPrice = Number(item.customerPrice) || 0;
-      const totalValue = customerPrice * stock;
-      const stockColor = stock === 0 ? '#dc2626' : stock <= 1 ? '#dc2626' : stock <= 3 ? '#d97706' : '#16a34a';
-      const stockBg = stock === 0 ? '#fef2f2' : stock <= 1 ? '#fef2f2' : stock <= 3 ? '#fffbeb' : '#f0fdf4';
+      const totalValue = customerPrice * liveQty;
+      const stockColor = liveQty === 0 ? '#dc2626' : liveQty <= 1 ? '#dc2626' : liveQty <= 3 ? '#d97706' : '#16a34a';
+      const stockBg = liveQty === 0 ? '#fef2f2' : liveQty <= 1 ? '#fef2f2' : liveQty <= 3 ? '#fffbeb' : '#f0fdf4';
       const rowBg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
       const spBcId = `bc_sp_${(item.partItemId || item._id || idx).toString().replace(/[^a-zA-Z0-9]/g, '_')}`;
       const spBarVal = this._normalizeSpareBarcode(item.partId) || this._formatSpareBarcode(idx + 1);
@@ -10022,8 +10030,8 @@ class OwnerPortalApp {
                           <td style="padding:10px 14px; color:#9ca3af; font-weight:600; border-right:1px solid #e2e8f0; text-align:center;">${idx + 1}</td>
                           <td style="padding:10px 14px; font-weight:700; color:#111827; border-right:1px solid #e2e8f0;">
                             ${item.partName}
-                            ${stock <= 1 && stock > 0 ? `<span style="margin-left:6px; background:#fef2f2; color:#dc2626; font-size:10px; font-weight:800; padding:2px 7px; border-radius:4px; border:1px solid #fca5a5;">⚠️ LAST 1</span>` : ''}
-                            ${stock === 0 ? `<span style="margin-left:6px; background:#fef2f2; color:#dc2626; font-size:10px; font-weight:800; padding:2px 7px; border-radius:4px; border:1px solid #fca5a5;">❌ OUT</span>` : ''}
+                            ${liveQty <= 1 && liveQty > 0 ? `<span style="margin-left:6px; background:#fef2f2; color:#dc2626; font-size:10px; font-weight:800; padding:2px 7px; border-radius:4px; border:1px solid #fca5a5;">⚠️ LAST 1</span>` : ''}
+                            ${liveQty === 0 ? `<span style="margin-left:6px; background:#fef2f2; color:#dc2626; font-size:10px; font-weight:800; padding:2px 7px; border-radius:4px; border:1px solid #fca5a5;">❌ OUT</span>` : ''}
                           </td>
                           <td style="padding:8px 14px; text-align:center; border-right:1px solid #e2e8f0;">
                             <div style="display:inline-flex; flex-direction:column; align-items:center; gap:4px;">
@@ -10052,9 +10060,8 @@ class OwnerPortalApp {
                           </td>
                           <td style="padding:10px 14px; text-align:center; border-right:1px solid #e2e8f0;">
                             <span style="display:inline-block; background:${stockBg}; color:${stockColor}; font-weight:900; font-size:18px; min-width:48px; padding:4px 10px; border-radius:6px; border:1px solid ${stockColor}40;">
-                              ${stock}
+                              ${liveQty}
                             </span>
-                            ${item.emptyQty > 0 ? `<div style="font-size:10px; color:#64748b; margin-top:2px;">Qty: ${this._calcLiveQtyDisplay(item.inputQty, item.emptyQty, stock)}</div>` : ''}
                           </td>
                           <td style="padding:10px 14px; text-align:center; font-weight:700; color:#0284c7; border-right:1px solid #e2e8f0;">
                             ${item.emptyQty !== null && item.emptyQty !== undefined && Number(item.emptyQty) > 0 ? item.emptyQty : '<span style="color:#9ca3af;">—</span>'}
@@ -10064,7 +10071,7 @@ class OwnerPortalApp {
                           </td>
                           <td style="padding:10px 14px; text-align:center; font-weight:700; color:#1d4ed8; border-right:1px solid #e2e8f0;">
                             ${this.spareTotalValueUnlocked ?
-          (customerPrice && stock ? `₹${totalValue.toLocaleString('en-IN')}` : '<span style="color:#9ca3af;">—</span>') :
+          (customerPrice && liveQty ? `₹${totalValue.toLocaleString('en-IN')}` : '<span style="color:#9ca3af;">—</span>') :
           '<span style="color:#94a3b8; font-family:monospace; font-size:14px;">••••</span>'
         }
                           </td>
@@ -10077,7 +10084,7 @@ class OwnerPortalApp {
                                 ▲ In
                               </button>
                               <button onclick="app.adjustSparePart('${item.partItemId}', -1)"
-                                style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; ${stock === 0 ? 'opacity:0.45;cursor:not-allowed;' : ''}">
+                                style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; ${liveQty === 0 ? 'opacity:0.45;cursor:not-allowed;' : ''}">
                                 ▼ Out
                               </button>
                             </div>
@@ -10107,7 +10114,7 @@ class OwnerPortalApp {
                       <td colspan="3" style="padding:12px 14px; font-size:13px; border-right:1px solid #334155;">📊 GRAND TOTAL</td>
                       <td style="padding:12px 14px; text-align:center; font-size:13px; border-right:1px solid #334155;">—</td>
                       <td style="padding:12px 14px; text-align:center; font-size:15px; font-weight:900; border-right:1px solid #334155;">
-                        ${filtered.reduce((sum, d) => sum + (Number(d.stock) || 0), 0)} units
+                        ${filtered.reduce((sum, d) => sum + this._getInventoryLiveQty(d), 0)} units
                       </td>
                       <td style="padding:12px 14px; text-align:center; font-size:13px; color:#38bdf8; border-right:1px solid #334155;">
                         ${(() => { const em = filtered.reduce((sum, d) => sum + (Number(d.emptyQty) || 0), 0); return em > 0 ? em : '—'; })()}
@@ -10117,7 +10124,7 @@ class OwnerPortalApp {
                       </td>
                       <td style="padding:12px 14px; text-align:center; font-size:15px; font-weight:900; color:#86efac; border-right:1px solid #334155;">
                         ${this.spareTotalValueUnlocked ?
-        `₹${filtered.reduce((sum, d) => sum + ((Number(d.ownerPrice) || 0) * (Number(d.stock) || 0)), 0).toLocaleString('en-IN')}` :
+        `₹${filtered.reduce((sum, d) => sum + ((Number(d.ownerPrice) || 0) * this._getInventoryLiveQty(d)), 0).toLocaleString('en-IN')}` :
         '<span style="color:#94a3b8; font-family:monospace; font-size:14px;">••••</span>'
       }
                       </td>
@@ -10233,11 +10240,14 @@ class OwnerPortalApp {
     if (!item) return;
 
     const change = direction * qty;
-    const newStock = Math.max(0, (Number(item.stock) || 0) + change);
+    const curQty = this._getInventoryLiveQty(item);
+    const hasEmpty = Number(item.emptyQty) > 0;
+    const newQty = Math.max(0, curQty + change);
+    const newStock = hasEmpty ? (Number(item.stock) || 0) : newQty;
 
     const historyEntry = {
       change,
-      stockAfter: newStock,
+      stockAfter: newQty,
       date: new Date().toLocaleDateString('en-IN')
     };
 
@@ -10245,15 +10255,15 @@ class OwnerPortalApp {
       const response = await fetch(`${this.API_URL}/spare-parts/${partItemId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ stock: newStock, historyEntry })
+        body: JSON.stringify({ delta: change, inputQty: newQty, stock: newStock, historyEntry })
       });
       if (response.ok) {
         const updated = await response.json();
         const idx = this.sparePartsStock.findIndex(d => d.partItemId === partItemId);
         if (idx !== -1) this.sparePartsStock[idx] = updated;
 
-        // Show low stock warning modal when stock reaches 1
-        if (updated.stock === 1) {
+        // Show low stock warning modal when Qty reaches 1
+        if (this._getInventoryLiveQty(updated) === 1) {
           this.showSparePartsLowStockAlert(updated);
         }
 
@@ -10298,7 +10308,7 @@ class OwnerPortalApp {
   }
 
   downloadSparePartsLowStockAlertPDF() {
-    const lowItems = (this.sparePartsStock || []).filter(d => Number(d.stock) === 1);
+    const lowItems = (this.sparePartsStock || []).filter(d => this._getInventoryLiveQty(d) === 1);
     if (lowItems.length === 0) return;
 
     const win = window.open('', '_blank', 'width=700,height=500');
@@ -11606,14 +11616,23 @@ _calcTallyDisplay(qty, emptyQty, fallbackStock = null) {
 }
 
 _calcLiveQtyDisplay(inputQty, emptyQty, stock) {
-  const s = Number(stock);
-  const hasStock = stock !== null && stock !== undefined && !isNaN(s);
   const e = Number(emptyQty) || 0;
-  if (hasStock) {
-    if (e > 0) return Number((s / e).toFixed(3));
-    return s;
+  if (e > 0) {
+    if (inputQty !== null && inputQty !== undefined && inputQty !== '' && !isNaN(Number(inputQty))) {
+      const qNum = Number(inputQty);
+      // Remove any legacy division decimals (e.g. 0.998 -> 0)
+      return qNum % 1 !== 0 ? Math.floor(qNum) : qNum;
+    }
+    return 0;
   }
+  const s = Number(stock);
+  if (stock !== null && stock !== undefined && !isNaN(s)) return s;
   return Number(inputQty) || 0;
+}
+
+_getInventoryLiveQty(item) {
+  if (!item) return 0;
+  return this._calcLiveQtyDisplay(item.inputQty, item.emptyQty, item.stock);
 }
 
 _createEmptyPurchaseRow() {
@@ -14073,7 +14092,7 @@ renderPOSPage() {
         name: d.displayName || 'Unnamed Display',
         barcode: d.barcode || '',
         price: Number(d.customerPrice || d.price) || 0,
-        stock: Number(d.stock) || 0
+        stock: this._getInventoryLiveQty(d)
       });
     });
   }
@@ -14091,7 +14110,7 @@ renderPOSPage() {
         name: s.partName || 'Unnamed Spare',
         barcode: s.barcode || '',
         price: Number(s.customerPrice || s.price) || 0,
-        stock: Number(s.stock) || 0
+        stock: this._getInventoryLiveQty(s)
       });
     });
   }

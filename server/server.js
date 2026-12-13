@@ -1553,27 +1553,52 @@ app.put('/api/display-stock/:stockItemId', async (req, res) => {
   }
 });
 
-function computeSyncedInputQty(item, newStock) {
-  const s = Math.max(0, Number(newStock) || 0);
+function computeUpdatedStockAndQty(item, { stock, inputQty, delta } = {}) {
   const e = Number(item?.emptyQty) || 0;
-  if (e > 0) return Number((s / e).toFixed(3));
-  if (item?.inputQty !== null && item?.inputQty !== undefined) return s;
-  return item?.inputQty ?? null;
+  const hasEmpty = e > 0;
+  const rawCurQty = (item?.inputQty !== null && item?.inputQty !== undefined && !isNaN(Number(item.inputQty)))
+    ? Math.floor(Number(item.inputQty))
+    : (Number(item?.stock) || 0);
+  const curStock = Number(item?.stock) || 0;
+
+  if (delta !== undefined && delta !== null && !isNaN(Number(delta))) {
+    const nextQty = Math.max(0, rawCurQty + Number(delta));
+    if (hasEmpty) {
+      // Keep Tally (stock) and Empty unchanged when Empty is set; only update Qty (inputQty)
+      return { stock: curStock, inputQty: nextQty };
+    }
+    return { stock: nextQty, inputQty: nextQty };
+  }
+
+  if (inputQty !== undefined && inputQty !== null && !isNaN(Number(inputQty))) {
+    const nextQty = Math.max(0, Number(inputQty));
+    if (hasEmpty) {
+      return { stock: stock !== undefined ? Math.max(0, Number(stock) || 0) : curStock, inputQty: nextQty };
+    }
+    const nextStock = stock !== undefined ? Math.max(0, Number(stock) || 0) : nextQty;
+    return { stock: nextStock, inputQty: nextQty };
+  }
+
+  const s = Math.max(0, Number(stock) || 0);
+  if (hasEmpty) {
+    return { stock: s, inputQty: rawCurQty };
+  }
+  return { stock: s, inputQty: s };
 }
 
 app.patch('/api/display-stock/:stockItemId', async (req, res) => {
   try {
-    const { stock, historyEntry } = req.body;
+    const { stock, inputQty, delta, historyEntry } = req.body;
     const item = await DisplayStock.findOne({ stockItemId: req.params.stockItemId });
     if (!item) return res.status(404).json({ error: 'Not found' });
 
-    const syncedInputQty = computeSyncedInputQty(item, stock);
-    item.stock = stock;
-    if (syncedInputQty !== null && syncedInputQty !== undefined) item.inputQty = syncedInputQty;
+    const { stock: nextStock, inputQty: nextQty } = computeUpdatedStockAndQty(item, { stock, inputQty, delta });
+    item.stock = nextStock;
+    if (nextQty !== null && nextQty !== undefined) item.inputQty = nextQty;
 
     if (historyEntry) {
-      const setObj = { stock };
-      if (syncedInputQty !== null && syncedInputQty !== undefined) setObj.inputQty = syncedInputQty;
+      const setObj = { stock: nextStock };
+      if (nextQty !== null && nextQty !== undefined) setObj.inputQty = nextQty;
       // Use $push via findOneAndUpdate to avoid Mongoose mixed-type array mutation issues
       const updated = await DisplayStock.findOneAndUpdate(
         { stockItemId: req.params.stockItemId },
@@ -1701,15 +1726,15 @@ app.put('/api/spare-parts/:partItemId', async (req, res) => {
 
 app.patch('/api/spare-parts/:partItemId', async (req, res) => {
   try {
-    const { stock, historyEntry } = req.body;
+    const { stock, inputQty, delta, historyEntry } = req.body;
     const item = await SpareParts.findOne({ partItemId: req.params.partItemId });
     if (!item) return res.status(404).json({ error: 'Not found' });
 
-    const syncedInputQty = computeSyncedInputQty(item, stock);
+    const { stock: nextStock, inputQty: nextQty } = computeUpdatedStockAndQty(item, { stock, inputQty, delta });
 
     if (historyEntry) {
-      const setObj = { stock };
-      if (syncedInputQty !== null && syncedInputQty !== undefined) setObj.inputQty = syncedInputQty;
+      const setObj = { stock: nextStock };
+      if (nextQty !== null && nextQty !== undefined) setObj.inputQty = nextQty;
       const updated = await SpareParts.findOneAndUpdate(
         { partItemId: req.params.partItemId },
         { $set: setObj, $push: { history: historyEntry } },
@@ -1718,8 +1743,8 @@ app.patch('/api/spare-parts/:partItemId', async (req, res) => {
       return res.json(updated);
     }
 
-    item.stock = stock;
-    if (syncedInputQty !== null && syncedInputQty !== undefined) item.inputQty = syncedInputQty;
+    item.stock = nextStock;
+    if (nextQty !== null && nextQty !== undefined) item.inputQty = nextQty;
     await item.save();
     res.json(item);
   } catch (error) {
@@ -2319,9 +2344,9 @@ app.post('/api/pos/checkout', async (req, res) => {
           $or: [{ stockItemId: itemId }, { _id: mongoose.Types.ObjectId.isValid(itemId) ? itemId : null }, { displayName: item.name }]
         });
         if (disp) {
-          disp.stock = Math.max(0, (disp.stock || 0) - qty);
-          const syncedDispQty = computeSyncedInputQty(disp, disp.stock);
-          if (syncedDispQty !== null && syncedDispQty !== undefined) disp.inputQty = syncedDispQty;
+          const { stock: nextStock, inputQty: nextQty } = computeUpdatedStockAndQty(disp, { delta: -qty });
+          disp.stock = nextStock;
+          if (nextQty !== null && nextQty !== undefined) disp.inputQty = nextQty;
           await disp.save();
         }
       } else if (item.type === 'spare') {
@@ -2329,9 +2354,9 @@ app.post('/api/pos/checkout', async (req, res) => {
           $or: [{ partItemId: itemId }, { _id: mongoose.Types.ObjectId.isValid(itemId) ? itemId : null }, { partName: item.name }]
         });
         if (spare) {
-          spare.stock = Math.max(0, (spare.stock || 0) - qty);
-          const syncedSpareQty = computeSyncedInputQty(spare, spare.stock);
-          if (syncedSpareQty !== null && syncedSpareQty !== undefined) spare.inputQty = syncedSpareQty;
+          const { stock: nextStock, inputQty: nextQty } = computeUpdatedStockAndQty(spare, { delta: -qty });
+          spare.stock = nextStock;
+          if (nextQty !== null && nextQty !== undefined) spare.inputQty = nextQty;
           await spare.save();
         }
       } else if (item.type === 'owner') {
