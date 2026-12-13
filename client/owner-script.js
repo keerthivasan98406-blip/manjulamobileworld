@@ -4044,7 +4044,7 @@ class OwnerPortalApp {
                           </td>
                           <td style="padding:10px 14px; text-align:center; border-right:1px solid #e2e8f0;">
                             <span style="display:inline-block; background:${stockBg}; color:${stockColor}; font-weight:800; font-size:14px; padding:3px 10px; border-radius:6px; border:1px solid ${stockColor}40;">
-                              ${item.inputQty > 0 ? item.inputQty : stock}
+                              ${this._calcLiveQtyDisplay(item.inputQty, item.emptyQty, stock)}
                             </span>
                           </td>
                           <td style="padding:10px 14px; text-align:center; font-weight:700; color:#0284c7; border-right:1px solid #e2e8f0;">
@@ -4105,7 +4105,7 @@ class OwnerPortalApp {
         : `<span style="color:#94a3b8; font-family:monospace;">••••</span>`}
                       </td>
                       <td style="padding:12px 16px; text-align:center; font-size:15px; font-weight:900; color:#86efac; border-right:1px solid #334155;">
-                        ${filtered.reduce((s, d) => s + (d.inputQty > 0 ? Number(d.inputQty) : (Number(d.stock) || 0)), 0)} units
+                        ${Number(filtered.reduce((s, d) => s + this._calcLiveQtyDisplay(d.inputQty, d.emptyQty, d.stock), 0).toFixed(3))} units
                       </td>
                       <td style="padding:12px 16px; text-align:center; font-size:13px; color:#38bdf8; border-right:1px solid #334155;">
                         ${this.stockTotalValueUnlocked
@@ -7752,21 +7752,58 @@ class OwnerPortalApp {
     };
   }
 
+  _getLiveTrackingSpareItem(sp) {
+    if (!sp) return null;
+    const itemId = sp.itemId || '';
+    const partCode = (sp.partId || '').trim().toLowerCase();
+    if (sp.type === 'display') {
+      return (this.displayStock || []).find(d =>
+        (itemId && d.stockItemId === itemId) ||
+        (partCode && ((d.barcode || '').trim().toLowerCase() === partCode || (d.displayId || '').trim().toLowerCase() === partCode))
+      ) || null;
+    }
+    return (this.sparePartsStock || []).find(s =>
+      (itemId && s.partItemId === itemId) ||
+      (partCode && (s.partId || '').trim().toLowerCase() === partCode)
+    ) || null;
+  }
+
+  _getPendingTrackingSpareStock(itemId, type, mode = 'new', partCode = '') {
+    const liveItem = this._getLiveTrackingSpareItem({ itemId, type, partId: partCode });
+    const liveStock = liveItem ? (Number(liveItem.stock) || 0) : 0;
+    const cfg = this._getTrackingSpareConfig(mode);
+    const curList = this[cfg.prop] || [];
+    const curSelected = curList.some(sp => sp.itemId === itemId) ? 1 : 0;
+    if (mode === 'edit') {
+      const prevSelected = (this._editingTrackingPrevSpares || []).some(sp => sp.itemId === itemId) ? 1 : 0;
+      return Math.max(0, liveStock + prevSelected - curSelected);
+    }
+    return Math.max(0, liveStock - curSelected);
+  }
+
   _renderTrackingSparePartsItemsHTML(items, mode = 'new') {
     if (!items || items.length === 0) {
       return '<div style="color:#94a3b8; font-size:11px; text-align:center; padding:4px 0;">No items added yet.</div>';
     }
     const safeMode = this._escapeJsAttr(mode);
-    return items.map((sp, i) => `
+    return items.map((sp, i) => {
+      const liveItem = this._getLiveTrackingSpareItem(sp);
+      const resolvedId = liveItem ? (sp.type === 'display' ? liveItem.stockItemId : liveItem.partItemId) : sp.itemId;
+      const displayStock = liveItem
+        ? this._getPendingTrackingSpareStock(resolvedId, sp.type, mode, sp.partId)
+        : (sp.stock !== undefined && sp.stock !== null ? sp.stock : null);
+      const stockColor = Number(displayStock) > 0 ? '#34d399' : '#f87171';
+      return `
       <div style="display:flex; align-items:center; justify-content:space-between; background:#1e293b; border-radius:6px; padding:6px 10px; margin-bottom:4px; gap:8px;">
         <div style="min-width:0;">
           <span style="color:#f8fafc; font-weight:700; font-size:12px;">${this.escapeHtml(sp.partName)}</span>
           <span style="background:${sp.type === 'display' ? '#0e4a2a' : '#1e3a5f'}; color:${sp.type === 'display' ? '#34d399' : '#38bdf8'}; font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px; margin-left:6px;">${sp.type === 'display' ? '🖥️ Display' : '🔩 Spare'}</span>
           ${sp.partId ? `<span style="color:#94a3b8; font-size:11px; margin-left:6px;">ID: ${this.escapeHtml(sp.partId)}</span>` : ''}
-          ${sp.stock !== undefined && sp.stock !== null ? `<span style="color:#34d399; font-size:11px; margin-left:6px;">Stock: ${sp.stock}</span>` : ''}
+          ${displayStock !== null ? `<span style="color:${stockColor}; font-size:11px; font-weight:700; margin-left:6px;">Stock: ${displayStock}</span>` : ''}
         </div>
         <button type="button" onclick="app.removeSparePartFromTracking(${i}, '${safeMode}')" style="background:transparent; border:none; color:#ef4444; font-size:14px; cursor:pointer; flex-shrink:0;">🗑️</button>
-      </div>`).join('');
+      </div>`;
+    }).join('');
   }
 
   _renderTrackingSparePartsSectionHTML(mode = 'new') {
@@ -7805,14 +7842,20 @@ class OwnerPortalApp {
     const q = (query || '').trim().toLowerCase();
     if (!q) { dropdown.style.display = 'none'; return; }
 
-    // Collect matches from spare parts + display stock
+    // Collect matches from spare parts + display stock using live remaining stock
     const results = [];
     (this.sparePartsStock || []).forEach(sp => {
       if (
         (sp.partName || '').toLowerCase().includes(q) ||
         (sp.partId || '').toLowerCase().includes(q)
       ) {
-        results.push({ name: sp.partName, code: sp.partId, stock: sp.stock, type: 'spare' });
+        results.push({
+          itemId: sp.partItemId,
+          name: sp.partName,
+          code: sp.partId,
+          stock: this._getPendingTrackingSpareStock(sp.partItemId, 'spare', cfg.mode, sp.partId),
+          type: 'spare'
+        });
       }
     });
     (this.displayStock || []).forEach(d => {
@@ -7821,7 +7864,14 @@ class OwnerPortalApp {
         (d.barcode || '').toLowerCase().includes(q) ||
         (d.displayId || '').toLowerCase().includes(q)
       ) {
-        results.push({ name: d.displayName, code: d.barcode || d.displayId, stock: d.stock, type: 'display' });
+        const code = d.barcode || d.displayId;
+        results.push({
+          itemId: d.stockItemId,
+          name: d.displayName,
+          code,
+          stock: this._getPendingTrackingSpareStock(d.stockItemId, 'display', cfg.mode, code),
+          type: 'display'
+        });
       }
     });
 
@@ -7829,7 +7879,7 @@ class OwnerPortalApp {
 
     const safeMode = this._escapeJsAttr(cfg.mode);
     dropdown.innerHTML = results.slice(0, 12).map(r => `
-      <div onmousedown="event.preventDefault(); app._selectSparePartSuggestion('${this._escapeJsAttr(r.code || r.name)}', '${safeMode}')"
+      <div onmousedown="event.preventDefault(); app._selectSparePartSuggestion('${this._escapeJsAttr(r.code || r.name)}', '${safeMode}', '${this._escapeJsAttr(r.itemId || '')}', '${this._escapeJsAttr(r.type)}')"
         style="padding:8px 12px; cursor:pointer; border-bottom:1px solid #334155; display:flex; align-items:center; justify-content:space-between;"
         onmouseover="this.style.background='#0f172a'" onmouseout="this.style.background=''">
         <div>
@@ -7857,56 +7907,68 @@ class OwnerPortalApp {
     }
   }
 
-  _selectSparePartSuggestion(code, mode = 'new') {
+  _selectSparePartSuggestion(code, mode = 'new', explicitItemId = '', explicitType = '') {
     const cfg = this._getTrackingSpareConfig(mode);
     const input = document.getElementById(cfg.inputId);
     if (input) { input.value = code; input.focus(); }
     const dd = document.getElementById(cfg.dropdownId);
     if (dd) dd.style.display = 'none';
-    this.addSparePartToTracking(cfg.mode);
+    this.addSparePartToTracking(cfg.mode, explicitItemId, explicitType);
   }
 
-  addSparePartToTracking(mode = 'new') {
+  addSparePartToTracking(mode = 'new', explicitItemId = '', explicitType = '') {
     const cfg = this._getTrackingSpareConfig(mode);
     const input = document.getElementById(cfg.inputId);
     const query = (input?.value || '').trim().toLowerCase();
-    if (!query) return;
+    if (!query && !explicitItemId) return;
 
-    // Exact code/name match first across spare parts and display stock, then partial match
+    // Resolve by explicit ID+type from suggestion click first, then exact/partial code or name match
     let match = null;
     let matchType = null;
 
-    const exactSpare = (this.sparePartsStock || []).find(sp =>
-      (sp.partId || '').toLowerCase() === query ||
-      (sp.partName || '').toLowerCase() === query
-    );
-    const sparePart = exactSpare || (this.sparePartsStock || []).find(sp =>
-      (sp.partId || '').toLowerCase().includes(query) ||
-      (sp.partName || '').toLowerCase().includes(query)
-    );
-    const exactDisplay = (this.displayStock || []).find(d =>
-      (d.barcode || '').toLowerCase() === query ||
-      (d.displayId || '').toLowerCase() === query ||
-      (d.displayName || '').toLowerCase() === query
-    );
-    const displayItem = exactDisplay || (this.displayStock || []).find(d =>
-      (d.barcode || '').toLowerCase().includes(query) ||
-      (d.displayId || '').toLowerCase().includes(query) ||
-      (d.displayName || '').toLowerCase().includes(query)
-    );
+    if (explicitItemId && explicitType) {
+      if (explicitType === 'display') {
+        match = (this.displayStock || []).find(d => d.stockItemId === explicitItemId) || null;
+        if (match) matchType = 'display';
+      } else {
+        match = (this.sparePartsStock || []).find(sp => sp.partItemId === explicitItemId) || null;
+        if (match) matchType = 'spare';
+      }
+    }
 
-    if (exactSpare) {
-      match = exactSpare;
-      matchType = 'spare';
-    } else if (exactDisplay) {
-      match = exactDisplay;
-      matchType = 'display';
-    } else if (sparePart) {
-      match = sparePart;
-      matchType = 'spare';
-    } else if (displayItem) {
-      match = displayItem;
-      matchType = 'display';
+    if (!match && query) {
+      const exactSpare = (this.sparePartsStock || []).find(sp =>
+        (sp.partId || '').toLowerCase() === query ||
+        (sp.partName || '').toLowerCase() === query
+      );
+      const sparePart = exactSpare || (this.sparePartsStock || []).find(sp =>
+        (sp.partId || '').toLowerCase().includes(query) ||
+        (sp.partName || '').toLowerCase().includes(query)
+      );
+      const exactDisplay = (this.displayStock || []).find(d =>
+        (d.barcode || '').toLowerCase() === query ||
+        (d.displayId || '').toLowerCase() === query ||
+        (d.displayName || '').toLowerCase() === query
+      );
+      const displayItem = exactDisplay || (this.displayStock || []).find(d =>
+        (d.barcode || '').toLowerCase().includes(query) ||
+        (d.displayId || '').toLowerCase().includes(query) ||
+        (d.displayName || '').toLowerCase().includes(query)
+      );
+
+      if (exactSpare) {
+        match = exactSpare;
+        matchType = 'spare';
+      } else if (exactDisplay) {
+        match = exactDisplay;
+        matchType = 'display';
+      } else if (sparePart) {
+        match = sparePart;
+        matchType = 'spare';
+      } else if (displayItem) {
+        match = displayItem;
+        matchType = 'display';
+      }
     }
 
     const list = document.getElementById(cfg.listId);
@@ -7923,27 +7985,27 @@ class OwnerPortalApp {
     const itemName = matchType === 'display' ? (match?.displayName) : (match?.partName);
     const itemId = matchType === 'display' ? (match?.stockItemId) : (match?.partItemId);
     const itemCode = matchType === 'display' ? (match?.barcode || match?.displayId) : (match?.partId);
-    const itemStock = match?.stock || 0;
+    const availBeforeAdd = match ? this._getPendingTrackingSpareStock(itemId, matchType, cfg.mode, itemCode) : 0;
 
-    if (!match) { showMsg(`⚠️ No item found for: "${input.value.trim()}"`, '#f87171'); input.value = ''; return; }
-    if (itemStock <= 0) { showMsg(`⚠️ "${itemName}" is out of stock!`, '#f97316'); input.value = ''; return; }
+    if (!match) { showMsg(`⚠️ No item found for: "${(input?.value || '').trim()}"`, '#f87171'); if (input) input.value = ''; return; }
     if ((this[cfg.prop] || []).find(sp => sp.itemId === itemId)) {
-      showMsg(`ℹ️ "${itemName}" already added.`, '#facc15'); input.value = ''; return;
+      showMsg(`ℹ️ "${itemName}" already added.`, '#facc15'); if (input) input.value = ''; return;
     }
+    if (availBeforeAdd <= 0) { showMsg(`⚠️ "${itemName}" is out of stock!`, '#f97316'); if (input) input.value = ''; return; }
 
     if (!this[cfg.prop]) this[cfg.prop] = [];
     this[cfg.prop].push({
       itemId,
       partName: itemName,
       partId: itemCode,
-      stock: itemStock,
+      stock: Math.max(0, availBeforeAdd - 1),
       type: matchType   // 'spare' or 'display'
     });
-    input.value = '';
+    if (input) input.value = '';
     const dd = document.getElementById(cfg.dropdownId);
     if (dd) dd.style.display = 'none';
     this._renderSparePartsUsedList(cfg.mode);
-    input.focus();
+    if (input && typeof input.focus === 'function') input.focus();
   }
 
   removeSparePartFromTracking(idx, mode = 'new') {
@@ -7960,36 +8022,69 @@ class OwnerPortalApp {
     list.innerHTML = this._renderTrackingSparePartsItemsHTML(this[cfg.prop] || [], cfg.mode);
   }
 
-  async _adjustTrackingSpareStock(sp, delta, qrId, notePrefix) {
-    if (!sp || !sp.itemId || !delta) return;
+  async _refreshTrackingStockCaches(onDone) {
+    const seq = this._stockMutationSeq || 0;
     try {
-      if (sp.type === 'display') {
-        const dispItem = (this.displayStock || []).find(d => d.stockItemId === sp.itemId);
-        if (dispItem && (delta > 0 || dispItem.stock > 0)) {
-          const newStock = Math.max(0, (Number(dispItem.stock) || 0) + delta);
-          const historyEntry = { change: delta, stockAfter: newStock, date: new Date().toLocaleDateString('en-IN'), note: `${notePrefix}: ${qrId}` };
-          await fetch(`${this.API_URL}/display-stock/${dispItem.stockItemId}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ stock: newStock, historyEntry })
-          });
-          dispItem.stock = newStock;
-          console.log(`✅ Updated display stock (${delta > 0 ? '+' : ''}${delta}): ${sp.partName} → ${newStock}`);
-        }
-      } else {
-        const spItem = (this.sparePartsStock || []).find(s => s.partItemId === sp.itemId);
-        if (spItem && (delta > 0 || spItem.stock > 0)) {
-          const newStock = Math.max(0, (Number(spItem.stock) || 0) + delta);
-          const historyEntry = { change: delta, stockAfter: newStock, date: new Date().toLocaleDateString('en-IN'), note: `${notePrefix}: ${qrId}` };
-          await fetch(`${this.API_URL}/spare-parts/${spItem.partItemId}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ stock: newStock, historyEntry })
-          });
-          spItem.stock = newStock;
-          console.log(`✅ Updated spare stock (${delta > 0 ? '+' : ''}${delta}): ${sp.partName} → ${newStock}`);
+      const [dsRes, spRes] = await Promise.all([
+        fetch(`${this.API_URL}/display-stock`).catch(() => null),
+        fetch(`${this.API_URL}/spare-parts`).catch(() => null)
+      ]);
+      if ((this._stockMutationSeq || 0) !== seq) return;
+      if (dsRes && dsRes.ok) {
+        const dsData = await dsRes.json();
+        if (Array.isArray(dsData) && (this._stockMutationSeq || 0) === seq) {
+          dsData.sort((a, b) => (a.displayName || '').trim().toLowerCase().localeCompare((b.displayName || '').trim().toLowerCase()));
+          this.displayStock = dsData;
         }
       }
+      if (spRes && spRes.ok) {
+        const spData = await spRes.json();
+        if (Array.isArray(spData) && (this._stockMutationSeq || 0) === seq) {
+          this.sparePartsStock = spData;
+          this.spareParts = spData;
+        }
+      }
+      if (typeof onDone === 'function') onDone();
+    } catch (_) { }
+  }
+
+  async _adjustTrackingSpareStock(sp, delta, qrId, notePrefix) {
+    if (!sp || !delta) return;
+    this._stockMutationSeq = (this._stockMutationSeq || 0) + 1;
+    try {
+      const targetItem = this._getLiveTrackingSpareItem(sp);
+      if (!targetItem) return;
+      const curStock = Number(targetItem.stock) || 0;
+      if (delta < 0 && curStock <= 0) return;
+
+      const newStock = Math.max(0, curStock + delta);
+      const historyEntry = {
+        change: delta,
+        stockAfter: newStock,
+        date: new Date().toLocaleDateString('en-IN'),
+        note: `${notePrefix}: ${qrId}`
+      };
+
+      const url = sp.type === 'display'
+        ? `${this.API_URL}/display-stock/${targetItem.stockItemId}`
+        : `${this.API_URL}/spare-parts/${targetItem.partItemId}`;
+
+      const res = await fetch(url, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ stock: newStock, historyEntry })
+      });
+      if (!res.ok) {
+        console.warn(`⚠️ Stock PATCH returned HTTP ${res.status} for ${sp.partName}`);
+        return;
+      }
+      const updated = await res.json().catch(() => null);
+      if (updated && typeof updated === 'object') {
+        Object.assign(targetItem, updated);
+      } else {
+        targetItem.stock = newStock;
+      }
+      console.log(`✅ Updated ${sp.type === 'display' ? 'display' : 'spare'} stock (${delta > 0 ? '+' : ''}${delta}): ${sp.partName} → ${targetItem.stock}`);
     } catch (spErr) {
       console.warn(`⚠️ Failed to update stock for ${sp.partName}:`, spErr);
     }
@@ -8074,10 +8169,7 @@ class OwnerPortalApp {
       // 1. Save to local storage IMMEDIATELY (instant)
       this.trackingData.push(newTracking);
 
-      // 2. Show SUCCESS popup immediately
-      alert("✅ Tracking record created successfully!\n\nQR ID: " + qrId + "\nPassword: " + password + "\nAmount: ₹" + amount + "\n\nShare these details with your customer for tracking.");
-
-      // 2b. Deduct stock for each spare part / display item used
+      // 2. Deduct stock for each spare part / display item used
       if (this.newTrackingSpares && this.newTrackingSpares.length > 0) {
         for (const sp of this.newTrackingSpares) {
           await this._adjustTrackingSpareStock(sp, -1, qrId, 'Used in service');
@@ -8085,6 +8177,9 @@ class OwnerPortalApp {
         this.newTrackingSpares = [];
         this._renderSparePartsUsedList('new');
       }
+
+      // 2b. Show SUCCESS popup
+      alert("✅ Tracking record created successfully!\n\nQR ID: " + qrId + "\nPassword: " + password + "\nAmount: ₹" + amount + "\n\nShare these details with your customer for tracking.");
 
       // 3. Clear form and render page immediately
       document.getElementById("newTrackingQRId").value = "";
@@ -8150,7 +8245,16 @@ class OwnerPortalApp {
     const t = this.trackingData.find(t => t.qrId === qrId);
     if (!t) return;
 
-    this.editTrackingSpares = Array.isArray(t.sparePartsUsed) ? t.sparePartsUsed.map(sp => ({ ...sp })) : [];
+    const prevSpares = Array.isArray(t.sparePartsUsed) ? t.sparePartsUsed.map(sp => ({ ...sp })) : [];
+    this._editingTrackingPrevSpares = prevSpares.map(sp => ({ ...sp }));
+    this.editTrackingSpares = prevSpares;
+    if (typeof this._refreshTrackingStockCaches === 'function') {
+      this._refreshTrackingStockCaches(() => {
+        if (document.getElementById('editTrackingModal')) {
+          this._renderSparePartsUsedList('edit');
+        }
+      });
+    }
 
     const existing = document.getElementById('editTrackingModal');
     if (existing) existing.remove();
@@ -8241,7 +8345,7 @@ class OwnerPortalApp {
               style="flex:1;background:#dc2626;color:#fff;border:none;border-radius:8px;padding:11px;font-size:14px;font-weight:700;cursor:pointer;">
               💾 Save Changes
             </button>
-            <button onclick="app.editTrackingSpares=[]; document.getElementById('editTrackingModal').remove()"
+            <button onclick="app.editTrackingSpares=[]; app._editingTrackingPrevSpares=[]; document.getElementById('editTrackingModal').remove()"
               style="flex:1;background:#f1f5f9;color:#374151;border:1px solid #d1d5db;border-radius:8px;padding:11px;font-size:14px;font-weight:600;cursor:pointer;">
               ✕ Cancel
             </button>
@@ -8310,6 +8414,7 @@ class OwnerPortalApp {
         const idx = this.trackingData.findIndex(t => t.qrId === qrId);
         if (idx !== -1) this.trackingData[idx] = { ...this.trackingData[idx], ...updated, sparePartsUsed: nextSpares };
         this.editTrackingSpares = [];
+        this._editingTrackingPrevSpares = [];
         document.getElementById('editTrackingModal')?.remove();
         this.renderTrackingListOnly();
         alert('✅ Tracking record updated!');
@@ -9148,9 +9253,16 @@ class OwnerPortalApp {
     const isHidden = form.style.display === 'none';
     form.style.display = isHidden ? 'block' : 'none';
     if (isHidden) {
-      // Reset spare parts list each time form opens
+      // Reset spare parts list and refresh latest stock counts
       this.newTrackingSpares = [];
       this._renderSparePartsUsedList('new');
+      if (typeof this._refreshTrackingStockCaches === 'function') {
+        this._refreshTrackingStockCaches(() => {
+          this._renderSparePartsUsedList('new');
+          const inp = document.getElementById('sparePartScanInput');
+          if (inp && inp.value.trim()) this._showSparePartsSuggestions(inp.value, 'new');
+        });
+      }
       // Auto-generate next QR ID starting from 01518
       const nextId = this._generateNextQRId();
       const qrInput = document.getElementById('newTrackingQRId');
@@ -9942,7 +10054,7 @@ class OwnerPortalApp {
                             <span style="display:inline-block; background:${stockBg}; color:${stockColor}; font-weight:900; font-size:18px; min-width:48px; padding:4px 10px; border-radius:6px; border:1px solid ${stockColor}40;">
                               ${stock}
                             </span>
-                            ${item.inputQty > 0 && item.emptyQty > 0 ? `<div style="font-size:10px; color:#64748b; margin-top:2px;">Qty: ${item.inputQty}</div>` : ''}
+                            ${item.emptyQty > 0 ? `<div style="font-size:10px; color:#64748b; margin-top:2px;">Qty: ${this._calcLiveQtyDisplay(item.inputQty, item.emptyQty, stock)}</div>` : ''}
                           </td>
                           <td style="padding:10px 14px; text-align:center; font-weight:700; color:#0284c7; border-right:1px solid #e2e8f0;">
                             ${item.emptyQty !== null && item.emptyQty !== undefined && Number(item.emptyQty) > 0 ? item.emptyQty : '<span style="color:#9ca3af;">—</span>'}
@@ -11484,11 +11596,24 @@ _getPurchaseRowBackground(category) {
 }
 
 _calcTallyDisplay(qty, emptyQty, fallbackStock = null) {
+  if (fallbackStock !== null && fallbackStock !== undefined && !isNaN(Number(fallbackStock))) {
+    return Number(fallbackStock) || 0;
+  }
   const q = Number(qty) || 0;
   const e = Number(emptyQty) || 0;
   if (q > 0 && e > 0) return Math.round(q * e);
-  if (fallbackStock !== null && fallbackStock !== undefined) return Number(fallbackStock) || 0;
   return q;
+}
+
+_calcLiveQtyDisplay(inputQty, emptyQty, stock) {
+  const s = Number(stock);
+  const hasStock = stock !== null && stock !== undefined && !isNaN(s);
+  const e = Number(emptyQty) || 0;
+  if (hasStock) {
+    if (e > 0) return Number((s / e).toFixed(3));
+    return s;
+  }
+  return Number(inputQty) || 0;
 }
 
 _createEmptyPurchaseRow() {
@@ -13150,7 +13275,7 @@ renderDistributorProductsPage() {
                         <span style="background: ${p.currentStock > 0 ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)'}; color: ${p.currentStock > 0 ? '#34d399' : '#f87171'}; border: 1px solid ${p.currentStock > 0 ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}; padding: 4px 14px; border-radius: 9999px; font-weight: 700;">
                           ${p.currentStock} Units
                         </span>
-                        ${p.lastInputQty > 0 && p.lastEmptyQty > 0 ? `<div style="font-size:11px; color:#94a3b8; margin-top:4px;">Qty: ${p.lastInputQty}</div>` : ''}
+                        ${p.lastEmptyQty > 0 ? `<div style="font-size:11px; color:#94a3b8; margin-top:4px;">Qty: ${this._calcLiveQtyDisplay(p.lastInputQty, p.lastEmptyQty, p.currentStock)}</div>` : ''}
                       </td>
                       <td style="padding: 16px 20px; text-align: center; color: #38bdf8; font-weight: 700;">
                         ${p.lastEmptyQty !== null && p.lastEmptyQty !== undefined && Number(p.lastEmptyQty) > 0 ? p.lastEmptyQty : '<span style="color:#475569;">—</span>'}

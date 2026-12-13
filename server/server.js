@@ -1553,20 +1553,32 @@ app.put('/api/display-stock/:stockItemId', async (req, res) => {
   }
 });
 
+function computeSyncedInputQty(item, newStock) {
+  const s = Math.max(0, Number(newStock) || 0);
+  const e = Number(item?.emptyQty) || 0;
+  if (e > 0) return Number((s / e).toFixed(3));
+  if (item?.inputQty !== null && item?.inputQty !== undefined) return s;
+  return item?.inputQty ?? null;
+}
+
 app.patch('/api/display-stock/:stockItemId', async (req, res) => {
   try {
     const { stock, historyEntry } = req.body;
     const item = await DisplayStock.findOne({ stockItemId: req.params.stockItemId });
     if (!item) return res.status(404).json({ error: 'Not found' });
 
+    const syncedInputQty = computeSyncedInputQty(item, stock);
     item.stock = stock;
+    if (syncedInputQty !== null && syncedInputQty !== undefined) item.inputQty = syncedInputQty;
 
     if (historyEntry) {
+      const setObj = { stock };
+      if (syncedInputQty !== null && syncedInputQty !== undefined) setObj.inputQty = syncedInputQty;
       // Use $push via findOneAndUpdate to avoid Mongoose mixed-type array mutation issues
       const updated = await DisplayStock.findOneAndUpdate(
         { stockItemId: req.params.stockItemId },
         {
-          $set: { stock },
+          $set: setObj,
           $push: { history: historyEntry }
         },
         { new: true }
@@ -1693,16 +1705,21 @@ app.patch('/api/spare-parts/:partItemId', async (req, res) => {
     const item = await SpareParts.findOne({ partItemId: req.params.partItemId });
     if (!item) return res.status(404).json({ error: 'Not found' });
 
+    const syncedInputQty = computeSyncedInputQty(item, stock);
+
     if (historyEntry) {
+      const setObj = { stock };
+      if (syncedInputQty !== null && syncedInputQty !== undefined) setObj.inputQty = syncedInputQty;
       const updated = await SpareParts.findOneAndUpdate(
         { partItemId: req.params.partItemId },
-        { $set: { stock }, $push: { history: historyEntry } },
+        { $set: setObj, $push: { history: historyEntry } },
         { new: true }
       );
       return res.json(updated);
     }
 
     item.stock = stock;
+    if (syncedInputQty !== null && syncedInputQty !== undefined) item.inputQty = syncedInputQty;
     await item.save();
     res.json(item);
   } catch (error) {
@@ -2303,6 +2320,8 @@ app.post('/api/pos/checkout', async (req, res) => {
         });
         if (disp) {
           disp.stock = Math.max(0, (disp.stock || 0) - qty);
+          const syncedDispQty = computeSyncedInputQty(disp, disp.stock);
+          if (syncedDispQty !== null && syncedDispQty !== undefined) disp.inputQty = syncedDispQty;
           await disp.save();
         }
       } else if (item.type === 'spare') {
@@ -2311,6 +2330,8 @@ app.post('/api/pos/checkout', async (req, res) => {
         });
         if (spare) {
           spare.stock = Math.max(0, (spare.stock || 0) - qty);
+          const syncedSpareQty = computeSyncedInputQty(spare, spare.stock);
+          if (syncedSpareQty !== null && syncedSpareQty !== undefined) spare.inputQty = syncedSpareQty;
           await spare.save();
         }
       } else if (item.type === 'owner') {
