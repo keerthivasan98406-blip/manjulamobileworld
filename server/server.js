@@ -280,6 +280,8 @@ const distributorProductSchema = new mongoose.Schema({
   productName: { type: String, required: true, trim: true, index: true },
   barcode: { type: String, trim: true, default: "", index: true },
   currentStock: { type: Number, default: 0 },
+  lastInputQty: { type: Number, default: null },
+  lastEmptyQty: { type: Number, default: null },
   distributorPrice: { type: mongoose.Schema.Types.Mixed, default: "" },
   ownerPrice: { type: Number, default: 0 },
   customerPrice: { type: Number, default: 0 }
@@ -1586,33 +1588,55 @@ function computeUpdatedStockAndQty(item, { stock, inputQty, delta } = {}) {
   return { stock: s, inputQty: s };
 }
 
+function buildStockPatchUpdates(item, body = {}, { allowDistributorPrice = false } = {}) {
+  const { stock, inputQty, delta, emptyQty, distributorPrice, ownerPrice, customerPrice, price } = body;
+  const targetItem = item.toObject ? item.toObject() : { ...item };
+  const setObj = {};
+
+  if (emptyQty !== undefined) {
+    const parsedEmpty = (emptyQty === null || emptyQty === '')
+      ? null
+      : (isNaN(Number(emptyQty)) ? targetItem.emptyQty : Number(emptyQty));
+    targetItem.emptyQty = parsedEmpty;
+    setObj.emptyQty = parsedEmpty;
+  }
+
+  const { stock: nextStock, inputQty: nextQty } = computeUpdatedStockAndQty(targetItem, { stock, inputQty, delta });
+  setObj.stock = nextStock;
+  if (nextQty !== null && nextQty !== undefined) setObj.inputQty = nextQty;
+
+  if (allowDistributorPrice && distributorPrice !== undefined && String(distributorPrice).trim() !== '') {
+    setObj.distributorPrice = String(distributorPrice).trim();
+  }
+  if (ownerPrice !== undefined && ownerPrice !== null && ownerPrice !== '' && !isNaN(Number(ownerPrice)) && Number(ownerPrice) > 0) {
+    setObj.ownerPrice = Number(ownerPrice);
+  }
+  if (customerPrice !== undefined && customerPrice !== null && customerPrice !== '' && !isNaN(Number(customerPrice)) && Number(customerPrice) > 0) {
+    setObj.customerPrice = Number(customerPrice);
+  }
+  if (allowDistributorPrice && price !== undefined && price !== null && price !== '' && !isNaN(Number(price)) && Number(price) > 0) {
+    setObj.price = Number(price);
+  }
+
+  return setObj;
+}
+
 app.patch('/api/display-stock/:stockItemId', async (req, res) => {
   try {
-    const { stock, inputQty, delta, historyEntry } = req.body;
+    const { historyEntry } = req.body;
     const item = await DisplayStock.findOne({ stockItemId: req.params.stockItemId });
     if (!item) return res.status(404).json({ error: 'Not found' });
 
-    const { stock: nextStock, inputQty: nextQty } = computeUpdatedStockAndQty(item, { stock, inputQty, delta });
-    item.stock = nextStock;
-    if (nextQty !== null && nextQty !== undefined) item.inputQty = nextQty;
-
-    if (historyEntry) {
-      const setObj = { stock: nextStock };
-      if (nextQty !== null && nextQty !== undefined) setObj.inputQty = nextQty;
-      // Use $push via findOneAndUpdate to avoid Mongoose mixed-type array mutation issues
-      const updated = await DisplayStock.findOneAndUpdate(
-        { stockItemId: req.params.stockItemId },
-        {
-          $set: setObj,
-          $push: { history: historyEntry }
-        },
-        { new: true }
-      );
-      return res.json(updated);
-    }
-
-    await item.save();
-    res.json(item);
+    const setObj = buildStockPatchUpdates(item, req.body, { allowDistributorPrice: true });
+    const updateQuery = historyEntry
+      ? { $set: setObj, $push: { history: historyEntry } }
+      : { $set: setObj };
+    const updated = await DisplayStock.findOneAndUpdate(
+      { stockItemId: req.params.stockItemId },
+      updateQuery,
+      { new: true }
+    );
+    res.json(updated);
   } catch (error) {
     console.error('❌ Error updating display stock:', error.message);
     res.status(500).json({ error: error.message });
@@ -1726,27 +1750,20 @@ app.put('/api/spare-parts/:partItemId', async (req, res) => {
 
 app.patch('/api/spare-parts/:partItemId', async (req, res) => {
   try {
-    const { stock, inputQty, delta, historyEntry } = req.body;
+    const { historyEntry } = req.body;
     const item = await SpareParts.findOne({ partItemId: req.params.partItemId });
     if (!item) return res.status(404).json({ error: 'Not found' });
 
-    const { stock: nextStock, inputQty: nextQty } = computeUpdatedStockAndQty(item, { stock, inputQty, delta });
-
-    if (historyEntry) {
-      const setObj = { stock: nextStock };
-      if (nextQty !== null && nextQty !== undefined) setObj.inputQty = nextQty;
-      const updated = await SpareParts.findOneAndUpdate(
-        { partItemId: req.params.partItemId },
-        { $set: setObj, $push: { history: historyEntry } },
-        { new: true }
-      );
-      return res.json(updated);
-    }
-
-    item.stock = nextStock;
-    if (nextQty !== null && nextQty !== undefined) item.inputQty = nextQty;
-    await item.save();
-    res.json(item);
+    const setObj = buildStockPatchUpdates(item, req.body, { allowDistributorPrice: false });
+    const updateQuery = historyEntry
+      ? { $set: setObj, $push: { history: historyEntry } }
+      : { $set: setObj };
+    const updated = await SpareParts.findOneAndUpdate(
+      { partItemId: req.params.partItemId },
+      updateQuery,
+      { new: true }
+    );
+    res.json(updated);
   } catch (error) {
     console.error('❌ Error updating spare part stock:', error.message);
     res.status(500).json({ error: error.message });
@@ -1967,27 +1984,47 @@ app.post('/api/distributors/:id/purchases', async (req, res) => {
       const cPrice = parseFloat(item.customerPrice) || 0;
       const itemTotal = qty * cPrice;
 
-      // Find or create DistributorProduct stock record
-      let query = { distributorId: distributor.distributorId, productName: pName };
-      if (pBarcode) query.barcode = pBarcode;
-
-      let distProd = await DistributorProduct.findOne(query);
+      // Find or create DistributorProduct stock record using barcode as primary key
+      let distProd = null;
+      if (pBarcode) {
+        const escapedBc = pBarcode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const bcRegex = new RegExp(`^${escapedBc}$`, 'i');
+        distProd = await DistributorProduct.findOne({ distributorId: distributor.distributorId, barcode: bcRegex })
+          || await DistributorProduct.findOne({ barcode: bcRegex });
+      } else {
+        distProd = await DistributorProduct.findOne({ distributorId: distributor.distributorId, productName: pName, barcode: '' });
+      }
 
       if (distProd) {
-        distProd.currentStock += qty;
-        distProd.distributorPrice = dPrice;
-        distProd.ownerPrice = oPrice;
-        distProd.customerPrice = cPrice;
-        distProd.distributorName = distributor.name;
+        const prevEmpty = distProd.lastEmptyQty !== null && distProd.lastEmptyQty !== undefined ? Number(distProd.lastEmptyQty) : null;
+        const curLiveQty = (prevEmpty && prevEmpty > 0)
+          ? (distProd.lastInputQty !== null && distProd.lastInputQty !== undefined && !isNaN(Number(distProd.lastInputQty))
+            ? Math.floor(Number(distProd.lastInputQty))
+            : 0)
+          : (Number(distProd.currentStock) || 0);
+        distProd.currentStock = (Number(distProd.currentStock) || 0) + qty;
+        distProd.lastInputQty = curLiveQty + inputQty;
+        if (emptyQty !== null && !isNaN(emptyQty)) {
+          distProd.lastEmptyQty = emptyQty;
+        }
+        if (dPrice !== '' && dPrice !== null && dPrice !== undefined) distProd.distributorPrice = dPrice;
+        if (oPrice > 0) distProd.ownerPrice = oPrice;
+        if (cPrice > 0) distProd.customerPrice = cPrice;
+        if (!distProd.productName) distProd.productName = pName;
+        if (String(distProd.distributorId) === String(distributor.distributorId) && distributor.name) {
+          distProd.distributorName = distributor.name;
+        }
         await distProd.save();
       } else {
         distProd = new DistributorProduct({
-          distributorProductId: 'DPROD-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+          distributorProductId: 'DPROD-' + Date.now() + '-' + processedItems.length + '-' + Math.floor(Math.random() * 1000),
           distributorId: distributor.distributorId,
           distributorName: distributor.name,
           productName: pName,
           barcode: pBarcode,
           currentStock: qty,
+          lastInputQty: inputQty,
+          lastEmptyQty: emptyQty,
           distributorPrice: dPrice,
           ownerPrice: oPrice,
           customerPrice: cPrice
@@ -1997,8 +2034,8 @@ app.post('/api/distributors/:id/purchases', async (req, res) => {
 
       processedItems.push({
         distributorProductId: distProd.distributorProductId,
-        productName: pName,
-        barcode: pBarcode,
+        productName: distProd.productName || pName,
+        barcode: distProd.barcode || pBarcode,
         category: (item.category || 'Other').trim(),
         quantity: qty,
         inputQty: inputQty,
