@@ -11946,23 +11946,6 @@ _buildPurchaseActionsCellHTML(row, idx) {
   `;
 }
 
-_formatExistingInventoryInfoHTML(row) {
-  const m = row?.matchedInventory;
-  if (!m) return '';
-  const addQty = parseInt(row.qty, 10) || 0;
-  const effectiveAdd = this.getPurchaseRowEffectiveQty(row);
-  if (m.hasLiveStock === false) {
-    return `<div style="margin-top:5px; padding:4px 8px; border-radius:6px; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.35); color:#7dd3fc; font-size:11px; line-height:1.35;">📌 Existing Catalog <strong>${this.escapeHtml(m.source || m.category || '')}</strong> · ID: <code>${this.escapeHtml(m.barcode || '')}</code></div>`;
-  }
-  const curQty = Number(m.liveQty) || 0;
-  const curEmpty = m.emptyQty !== null && m.emptyQty !== undefined && Number(m.emptyQty) > 0 ? m.emptyQty : '—';
-  const curTally = Number(m.tally) || 0;
-  const preview = addQty > 0
-    ? ` &nbsp;→&nbsp; <strong style="color:#fde047;">Final Qty: ${curQty + addQty}</strong> <span style="color:#93c5fd;">(Tally: ${curTally + effectiveAdd})</span>`
-    : ' &nbsp;·&nbsp; <span style="color:#fde047;">Enter add Qty</span>';
-  return `<div style="margin-top:5px; padding:4px 8px; border-radius:6px; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.35); color:#6ee7b7; font-size:11px; line-height:1.35;">✅ Existing <strong>${this.escapeHtml(m.category || m.source)}</strong> · Cur Qty: <strong>${curQty}</strong> · Empty: <strong>${curEmpty}</strong> · Tally: <strong>${curTally}</strong>${preview}</div>`;
-}
-
 _refreshPurchaseRowDomInPlace(idx, trEl, sourceField = '') {
   const row = this.purchaseDraftRows[idx];
   if (!row || !trEl) return;
@@ -11988,13 +11971,9 @@ _refreshPurchaseRowDomInPlace(idx, trEl, sourceField = '') {
     if (sourceField !== 'name') nameEl.value = row.name || '';
     nameEl.style.borderColor = cat === 'Display' ? '#7c3aed' : (cat === 'Spare Parts' ? '#16a34a' : '#475569');
   }
-  if (qtyEl) qtyEl.placeholder = row.matchedInventory ? 'Add Qty' : 'Qty';
   if (emptyEl && sourceField !== 'emptyQty') emptyEl.value = row.emptyQty !== undefined && row.emptyQty !== null ? String(row.emptyQty) : '';
   if (dPriceEl && sourceField !== 'dPrice') dPriceEl.value = row.dPrice !== undefined && row.dPrice !== null ? String(row.dPrice) : '';
   if (cPriceEl && sourceField !== 'cPrice') cPriceEl.value = row.cPrice !== undefined && row.cPrice !== null ? String(row.cPrice) : '';
-
-  const infoEl = document.getElementById(`rowExistingInfo_${idx}`);
-  if (infoEl) infoEl.innerHTML = this._formatExistingInventoryInfoHTML(row);
 
   const qtyNum = parseInt(row.qty, 10) || 0;
   const effectiveQty = this.getPurchaseRowEffectiveQty(row);
@@ -12107,7 +12086,6 @@ _buildPurchaseRowCellsHTML(row, idx) {
   const tallyDisplay = qtyNum > 0 ? effectiveQty : '—';
   const cPrice = row.cPrice !== undefined && row.cPrice !== null ? String(row.cPrice) : '';
   const borderColor = isDisplay ? '#7c3aed' : (isSpare ? '#16a34a' : '#475569');
-  const existingInfoHtml = this._formatExistingInventoryInfoHTML(row);
   return `
         <td style="padding: 6px 8px; text-align: center; color: #64748b; font-weight: 600;">
           <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
@@ -12129,13 +12107,12 @@ _buildPurchaseRowCellsHTML(row, idx) {
         <td style="padding: 8px 8px;">
           <input type="text" class="pur-row-input" data-index="${idx}" data-field="name" value="${this.escapeHtml(row.name || '')}" placeholder="Product Name" autocomplete="off"
             style="width:100%; padding:8px 10px; background:#0f172a; border:1px solid ${borderColor}; color:#fff; border-radius:6px; font-size:14px;">
-          <div id="rowExistingInfo_${idx}">${existingInfoHtml}</div>
         </td>
         <td id="purchaseCatCell_${idx}" style="padding: 8px 8px;">
           ${this._buildPurchaseCategoryBadgeHTML(cat)}
         </td>
         <td style="padding: 8px 8px;">
-          <input type="number" min="1" class="pur-row-input" data-index="${idx}" data-field="qty" value="${this.escapeHtml(row.qty !== undefined && row.qty !== null ? String(row.qty) : '')}" placeholder="${row.matchedInventory ? 'Add Qty' : 'Qty'}"
+          <input type="number" min="1" class="pur-row-input" data-index="${idx}" data-field="qty" value="${this.escapeHtml(row.qty !== undefined && row.qty !== null ? String(row.qty) : '')}" placeholder="Qty"
             style="width:100%; padding:8px 8px; background:#0f172a; border:1px solid #475569; color:#fff; border-radius:6px; font-size:14px; text-align:center; font-weight:600;">
         </td>
         <td style="padding: 8px 8px;">
@@ -12454,12 +12431,6 @@ handlePurchaseRowInput(target) {
   const tallyEl = document.getElementById(`rowTally_${idx}`);
   if (tallyEl) {
     tallyEl.textContent = qtyNum > 0 ? String(effectiveQty) : '—';
-  }
-
-  // Update inline existing-stock preview when Qty / Empty changes
-  if (this.purchaseDraftRows[idx].matchedInventory) {
-    const infoEl = document.getElementById(`rowExistingInfo_${idx}`);
-    if (infoEl) infoEl.innerHTML = this._formatExistingInventoryInfoHTML(this.purchaseDraftRows[idx]);
   }
 
   // Update item total span
